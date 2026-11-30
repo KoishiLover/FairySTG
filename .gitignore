@@ -1,0 +1,9 @@
+# Visual Studio workspace cache and local settings
+/.vs/
+
+# CMake build and install outputs
+/out/
+/build/
+
+# Machine-specific CMake presets
+/CMakeUserPresets.json
