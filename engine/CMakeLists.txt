@@ -1,4 +1,7 @@
-﻿add_executable (FairySTG "engine.cpp" "engine.h")
+﻿add_executable (FairySTG   
+	"platform/platform.h"
+	"main.cpp"
+	 "platform/platform.cpp"  "FairySTG.h" "FairySTG.cpp")
 
 if (CMAKE_VERSION VERSION_GREATER 3.24)
   set_property(TARGET FairySTG PROPERTY CXX_STANDARD 20)
