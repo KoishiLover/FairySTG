@@ -1,3 +1,7 @@
-2026//11//30 
+2026//11.30 
 @version  FairySTG v0.1.0
 @desc     配置SDL3，确定大致框架
+
+2026//12.1
+@version FairySTG v0.1.0
+@desc    搭建基本框架，初始化SDL，创建SDL窗口；
