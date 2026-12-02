@@ -5,3 +5,7 @@
 2026//12.1
 @version FairySTG v0.1.0
 @desc    搭建基本框架，初始化SDL，创建SDL窗口；
+
+2026//12.2
+@version FairySTG v0.1.0
+@desc    初步实现渲染框架，可以正常将屏幕用纯色清屏

@@ -5,6 +5,9 @@ namespace fairy {
 		if (!platform_.init()) {
 			return false;
 		}
+		if (!renderer_.init(platform_.getWindow())) {
+			return false;
+		}
 		return true;
 	}
 
@@ -14,6 +17,8 @@ namespace fairy {
 		}
 		while (running_) {
 			running_ = platform_.handleEvents();
+			
+			renderer_.renderFrame();
 		}
 		return 0;
 	}

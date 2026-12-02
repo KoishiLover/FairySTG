@@ -11,6 +11,7 @@ namespace fairy {
 		~Platform();
 		bool init();
 		bool handleEvents();
+		inline SDL_Window* getWindow() { return window_; }
 	private:
 		SDL_Window* window_;
 		int width_;
