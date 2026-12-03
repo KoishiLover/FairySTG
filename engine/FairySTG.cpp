@@ -17,9 +17,18 @@ namespace fairy {
 		}
 		while (running_) {
 			running_ = platform_.handleEvents();
-			
-			renderer_.renderFrame();
+			RenderFrame();
 		}
 		return 0;
+	}
+
+	void FairySTG::RenderFrame() {
+		if (renderer_.beginRender()) {
+			//TODO 未来做性能分析处理
+
+			renderer_.drawTriangle();//TEST:画三角形
+			renderer_.endRender();
+			//TODO 未来做性能分析处理
+		}
 	}
 }

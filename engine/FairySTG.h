@@ -14,6 +14,9 @@ namespace fairy {
 		Platform platform_;
 		Renderer renderer_;
 		bool running_ = true;
+
+		void RenderFrame(); 
+		//void UpdateFrame();
 	};
 }
 
