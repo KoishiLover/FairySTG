@@ -7,8 +7,9 @@ struct SDL_GPUDevice;
 struct SDL_GPUCommandBuffer;
 struct SDL_GPURenderPass;
 struct SDL_GPUGraphicsPipeline;
+struct SDL_GPUBuffer;
 
-namespace fairy {
+namespace fairy {	
 	class Renderer {
 	public:
 		Renderer() = default;
@@ -23,7 +24,8 @@ namespace fairy {
 		SDL_GPUCommandBuffer* commandBuffer_ = nullptr;
 		SDL_GPURenderPass* renderPass_ = nullptr;
 		SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
-	
+		SDL_GPUBuffer* vertexBuffer_ = nullptr;
+
 		//一些内部调用的方法
 		bool createTrianglePipeline(); //test?
 	};

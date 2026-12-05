@@ -5,9 +5,22 @@
 #include<SDL3/SDL_log.h>
 #include<string>
 #include<format>
+#include<cstddef>
+#include<cstring>
 namespace fairy {
+	struct Vertex {
+		float x, y, r, g, b;
+	};
+	constexpr Vertex vertices[] = {
+	{ 0.0f,  0.5f, 1.0f, 0.73f, 0.0f },
+	{ -0.25f, -0.5f, 0.5f, 1.0f, 0.0f },
+	{ 0.25f, -0.5f, 0.28f, 0.66f, 1.0f }
+	};
 	Renderer::~Renderer() {
 		if (device_) {
+			if (vertexBuffer_) {
+				SDL_ReleaseGPUBuffer(device_, vertexBuffer_);
+			}
 			if (pipeline_) {
 				SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
 			}
@@ -49,7 +62,65 @@ namespace fairy {
 			return false;
 		}
 		//TODO std::format("渲染器Renderer 初始化完成");
-		return true;
+
+		SDL_GPUBufferCreateInfo info{};
+		info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+		info.size = sizeof(vertices);
+		vertexBuffer_ = SDL_CreateGPUBuffer(device_, &info);
+		if (!vertexBuffer_) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建顶点缓冲区失败:%s", SDL_GetError());
+			return false;
+		}
+
+		SDL_GPUTransferBufferCreateInfo transBufferInfo{};
+		transBufferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+		transBufferInfo.size = sizeof(vertices);
+		SDL_GPUTransferBuffer* transBuffer = SDL_CreateGPUTransferBuffer(device_, &transBufferInfo);
+		if (!transBuffer) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU,
+				"创建传输缓冲区失败：%s", SDL_GetError());
+			return false;
+		}
+
+		void* data = SDL_MapGPUTransferBuffer(device_, transBuffer, false);
+		if (!data) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU,
+				"映射传输缓冲区失败：%s", SDL_GetError());
+
+			SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
+			return false;
+		}
+		std::memcpy(data, vertices, sizeof(vertices));
+		SDL_UnmapGPUTransferBuffer(device_, transBuffer);
+
+		SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+		if (!cmd) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU,
+				"获取上传命令缓冲区失败：%s", SDL_GetError());
+			SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
+			return false;
+		}
+
+		SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(cmd);
+
+		SDL_GPUTransferBufferLocation source{};
+		source.transfer_buffer = transBuffer;
+		source.offset = 0;
+		SDL_GPUBufferRegion destination{};
+		destination.buffer = vertexBuffer_;
+		destination.offset = 0;
+		destination.size = sizeof(vertices);
+
+		SDL_UploadToGPUBuffer(copyPass,&source,&destination,false);
+		SDL_EndGPUCopyPass(copyPass);
+
+		bool ok = SDL_SubmitGPUCommandBuffer(cmd);
+		if (!ok) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU,"提交上传命令失败：%s", SDL_GetError());
+		}
+		SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
+
+		return ok;
 	}
 
 	bool Renderer::createTrianglePipeline() {
@@ -65,6 +136,7 @@ namespace fairy {
 			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建顶点着色器 VSMain 失败：%s", SDL_GetError());
 			return false;
 		}
+
 		SDL_GPUShaderCreateInfo psInfo{};
 		psInfo.code = trianglePS;
 		psInfo.code_size = sizeof(trianglePS);
@@ -91,15 +163,44 @@ namespace fairy {
 		pInfo.target_info.color_target_descriptions = &colorTarget;
 		pInfo.target_info.num_color_targets = 1;
 
+		SDL_GPUVertexBufferDescription layout{};
+		layout.slot = 0;
+		layout.pitch = sizeof(Vertex);
+		layout.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+
+		SDL_GPUVertexAttribute attributes[2]{};
+		attributes[0].location = 0;
+		attributes[0].buffer_slot = layout.slot;
+		attributes[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
+		attributes[0].offset = offsetof(Vertex, x);
+		attributes[1].location = 1;
+		attributes[1].buffer_slot = layout.slot;
+		attributes[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
+		attributes[1].offset = offsetof(Vertex, r);
+
+		pInfo.vertex_input_state.vertex_buffer_descriptions = &layout;
+		pInfo.vertex_input_state.num_vertex_buffers = 1;
+		pInfo.vertex_input_state.vertex_attributes = attributes;
+		pInfo.vertex_input_state.num_vertex_attributes = 2;
+
 		pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pInfo);
 		SDL_ReleaseGPUShader(device_, vs);
 		SDL_ReleaseGPUShader(device_, ps);
+		
 
-		return true;
+
+		return pipeline_ !=nullptr;
 	}
 
 	void Renderer::drawTriangle() {
 		SDL_BindGPUGraphicsPipeline(renderPass_, pipeline_);
+
+		SDL_GPUBufferBinding binding{};
+		binding.buffer = vertexBuffer_;
+		binding.offset = 0;
+
+		SDL_BindGPUVertexBuffers(renderPass_, 0, &binding, 1);
+
 		SDL_DrawGPUPrimitives(renderPass_, 3, 1, 0, 0);
 	}
 
