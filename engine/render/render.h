@@ -25,7 +25,8 @@ namespace fairy {
 		SDL_GPURenderPass* renderPass_ = nullptr;
 		SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
 		SDL_GPUBuffer* vertexBuffer_ = nullptr;
-
+		SDL_GPUBuffer* indexBuffer_ = nullptr;
+    
 		//一些内部调用的方法
 		bool createTrianglePipeline(); //test?
 	};

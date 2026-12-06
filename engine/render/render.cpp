@@ -7,19 +7,28 @@
 #include<format>
 #include<cstddef>
 #include<cstring>
+#include<iterator>
 namespace fairy {
 	struct Vertex {
 		float x, y, r, g, b;
 	};
 	constexpr Vertex vertices[] = {
-	{ 0.0f,  0.5f, 1.0f, 0.73f, 0.0f },
-	{ -0.25f, -0.5f, 0.5f, 1.0f, 0.0f },
-	{ 0.25f, -0.5f, 0.28f, 0.66f, 1.0f }
+	{ -0.5f,  0.5f, 1.0f, 0.73f, 0.0f },
+	{ 0.5f, 0.5f, 0.5f, 1.0f, 0.0f },
+	{ 0.5f, -0.5f, 0.28f, 0.66f, 1.0f },
+	{-0.5f,-0.5f,0.63f,0.63f,0.72f}
+	};
+	constexpr Uint16 indices[] = {
+		0,1,2,
+		0,2,3
 	};
 	Renderer::~Renderer() {
 		if (device_) {
 			if (vertexBuffer_) {
 				SDL_ReleaseGPUBuffer(device_, vertexBuffer_);
+			}
+			if (indexBuffer_) {
+				SDL_ReleaseGPUBuffer(device_, indexBuffer_);
 			}
 			if (pipeline_) {
 				SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
@@ -61,20 +70,34 @@ namespace fairy {
 		if (!createTrianglePipeline()) {
 			return false;
 		}
-		//TODO std::format("渲染器Renderer 初始化完成");
+		
 
-		SDL_GPUBufferCreateInfo info{};
-		info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-		info.size = sizeof(vertices);
-		vertexBuffer_ = SDL_CreateGPUBuffer(device_, &info);
+		SDL_GPUBufferCreateInfo vertexInfo{};
+		vertexInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+		vertexInfo.size = sizeof(vertices);
+		vertexBuffer_ = SDL_CreateGPUBuffer(device_, &vertexInfo);
 		if (!vertexBuffer_) {
 			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建顶点缓冲区失败:%s", SDL_GetError());
 			return false;
 		}
 
+		//创建索引缓冲区
+		SDL_GPUBufferCreateInfo indexInfo{};
+		indexInfo.usage = SDL_GPU_BUFFERUSAGE_INDEX;
+		indexInfo.size = sizeof(indices);
+		indexBuffer_ = SDL_CreateGPUBuffer(device_, &indexInfo);
+		if (!indexBuffer_) {
+			SDL_LogError(
+				SDL_LOG_CATEGORY_GPU,
+				"创建索引缓冲区失败：%s",
+				SDL_GetError()
+			);
+			return false;
+		}
+
 		SDL_GPUTransferBufferCreateInfo transBufferInfo{};
 		transBufferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-		transBufferInfo.size = sizeof(vertices);
+		transBufferInfo.size = sizeof(vertices)+sizeof(indices);
 		SDL_GPUTransferBuffer* transBuffer = SDL_CreateGPUTransferBuffer(device_, &transBufferInfo);
 		if (!transBuffer) {
 			SDL_LogError(SDL_LOG_CATEGORY_GPU,
@@ -90,7 +113,10 @@ namespace fairy {
 			SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
 			return false;
 		}
-		std::memcpy(data, vertices, sizeof(vertices));
+		auto* bytes = static_cast<Uint8*>(data);
+		std::memcpy(bytes, vertices, sizeof(vertices));
+		std::memcpy(bytes + sizeof(vertices), indices, sizeof(indices));
+
 		SDL_UnmapGPUTransferBuffer(device_, transBuffer);
 
 		SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
@@ -112,6 +138,13 @@ namespace fairy {
 		destination.size = sizeof(vertices);
 
 		SDL_UploadToGPUBuffer(copyPass,&source,&destination,false);
+		
+		source.offset = sizeof(vertices);
+		destination.offset = 0;
+		destination.buffer = indexBuffer_;
+		destination.size = sizeof(indices);
+		SDL_UploadToGPUBuffer(copyPass, &source, &destination, false);
+
 		SDL_EndGPUCopyPass(copyPass);
 
 		bool ok = SDL_SubmitGPUCommandBuffer(cmd);
@@ -119,7 +152,7 @@ namespace fairy {
 			SDL_LogError(SDL_LOG_CATEGORY_GPU,"提交上传命令失败：%s", SDL_GetError());
 		}
 		SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
-
+		//TODO std::format("渲染器Renderer 初始化完成");
 		return ok;
 	}
 
@@ -195,13 +228,17 @@ namespace fairy {
 	void Renderer::drawTriangle() {
 		SDL_BindGPUGraphicsPipeline(renderPass_, pipeline_);
 
-		SDL_GPUBufferBinding binding{};
-		binding.buffer = vertexBuffer_;
-		binding.offset = 0;
+		SDL_GPUBufferBinding vertexBinding{};
+		vertexBinding.buffer = vertexBuffer_;
+		vertexBinding.offset = 0;
+		SDL_BindGPUVertexBuffers(renderPass_, 0, &vertexBinding, 1);
 
-		SDL_BindGPUVertexBuffers(renderPass_, 0, &binding, 1);
+		SDL_GPUBufferBinding indexBinding{};
+		indexBinding.buffer = indexBuffer_;
+		indexBinding.offset = 0;
+		SDL_BindGPUIndexBuffer(renderPass_,&indexBinding, SDL_GPU_INDEXELEMENTSIZE_16BIT);
 
-		SDL_DrawGPUPrimitives(renderPass_, 3, 1, 0, 0);
+		SDL_DrawGPUIndexedPrimitives(renderPass_, static_cast<Uint32>(std::size(indices)), 1, 0, 0,0);
 	}
 
 	bool Renderer::beginRender() {
