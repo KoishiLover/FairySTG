@@ -8,6 +8,8 @@ struct SDL_GPUCommandBuffer;
 struct SDL_GPURenderPass;
 struct SDL_GPUGraphicsPipeline;
 struct SDL_GPUBuffer;
+struct SDL_GPUTexture;
+struct SDL_GPUSampler;
 
 namespace fairy {	
 	class Renderer {
@@ -26,7 +28,8 @@ namespace fairy {
 		SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
 		SDL_GPUBuffer* vertexBuffer_ = nullptr;
 		SDL_GPUBuffer* indexBuffer_ = nullptr;
-    
+		SDL_GPUTexture* texture_ = nullptr;
+		SDL_GPUSampler* sampler_ = nullptr;
 		//一些内部调用的方法
 		bool createTrianglePipeline(); //test?
 	};

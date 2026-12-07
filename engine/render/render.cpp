@@ -3,6 +3,7 @@
 #include"shader/trianglePS.h"
 #include<SDL3/SDL_gpu.h>
 #include<SDL3/SDL_log.h>
+#include<SDL3/SDL_surface.h>
 #include<string>
 #include<format>
 #include<cstddef>
@@ -10,13 +11,18 @@
 #include<iterator>
 namespace fairy {
 	struct Vertex {
-		float x, y, r, g, b;
+		float x, y;
+		float r, g, b;
+		float u, v;
 	};
+	constexpr float aspectRatio = 960.0f / 540.0f;
+	constexpr float halfHeight = 0.5f;
+	constexpr float halfWidth = halfHeight / aspectRatio;
 	constexpr Vertex vertices[] = {
-	{ -0.5f,  0.5f, 1.0f, 0.73f, 0.0f },
-	{ 0.5f, 0.5f, 0.5f, 1.0f, 0.0f },
-	{ 0.5f, -0.5f, 0.28f, 0.66f, 1.0f },
-	{-0.5f,-0.5f,0.63f,0.63f,0.72f}
+		{-halfWidth,  halfHeight, 1.0f,  0.73f, 0.0f,  0.0f, 0.0f},
+		{ halfWidth,  halfHeight, 0.5f,  1.0f,  0.0f,  1.0f, 0.0f},
+		{ halfWidth, -halfHeight, 0.28f, 0.66f, 1.0f,  1.0f, 1.0f},
+		{-halfWidth, -halfHeight, 0.63f, 0.63f, 0.72f, 0.0f, 1.0f}
 	};
 	constexpr Uint16 indices[] = {
 		0,1,2,
@@ -32,6 +38,12 @@ namespace fairy {
 			}
 			if (pipeline_) {
 				SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
+			}
+			if (texture_) {
+				SDL_ReleaseGPUTexture(device_, texture_);
+			}
+			if (sampler_) {
+				SDL_ReleaseGPUSampler(device_, sampler_);
 			}
 			SDL_ReleaseWindowFromGPUDevice(device_, window_);
 			SDL_DestroyGPUDevice(device_);
@@ -70,14 +82,52 @@ namespace fairy {
 		if (!createTrianglePipeline()) {
 			return false;
 		}
-		
+		//==========================//
+		SDL_Surface* surface = SDL_LoadPNG("D:\\TakumaYaya\\Workspace\\visual-studio\\STG_Engine\\assets\\test\\hater.png");
+		if (!surface) {
+			SDL_LogError(
+				SDL_LOG_CATEGORY_RENDER,
+				"加载图片失败：%s",
+				SDL_GetError()
+			);
+			return false;
+		}
+		SDL_Log("图片加载成功~ 宽度:%d, 高度:%d, Pitch:%d, 格式:%s",
+			surface->w,surface->h,surface->pitch,SDL_GetPixelFormatName(surface->format));
+		SDL_Surface* rgbaSurface = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
+		SDL_DestroySurface(surface);
+		if (!rgbaSurface) {
+			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "转换格式失败:%s", SDL_GetError());
+			return false;
+		}
+		SDL_Log("图片转化成功~ 宽度:%d, 高度:%d, Pitch:%d, 格式:%s", 
+			rgbaSurface->w, rgbaSurface->h, rgbaSurface->pitch, SDL_GetPixelFormatName(rgbaSurface->format));
 
+		SDL_GPUTextureCreateInfo textureInfo{};
+		textureInfo.type = SDL_GPU_TEXTURETYPE_2D;
+		textureInfo.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+		textureInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+		textureInfo.width = static_cast<Uint32>(rgbaSurface->w);
+		textureInfo.height = static_cast<Uint32>(rgbaSurface->h);
+		textureInfo.layer_count_or_depth = 1;
+		textureInfo.num_levels = 1;
+		textureInfo.sample_count = SDL_GPU_SAMPLECOUNT_1;
+
+		texture_ = SDL_CreateGPUTexture(device_, &textureInfo);
+		if (!texture_) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU,"创建GPU纹理失败：%s",SDL_GetError());
+			SDL_DestroySurface(rgbaSurface);
+			return false;
+		}
+		SDL_Log("GPU纹理创建成功！");
+		//===========================//
 		SDL_GPUBufferCreateInfo vertexInfo{};
 		vertexInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
 		vertexInfo.size = sizeof(vertices);
 		vertexBuffer_ = SDL_CreateGPUBuffer(device_, &vertexInfo);
 		if (!vertexBuffer_) {
 			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建顶点缓冲区失败:%s", SDL_GetError());
+			SDL_DestroySurface(rgbaSurface);
 			return false;
 		}
 
@@ -92,16 +142,20 @@ namespace fairy {
 				"创建索引缓冲区失败：%s",
 				SDL_GetError()
 			);
+			SDL_DestroySurface(rgbaSurface);
 			return false;
 		}
 
+		const Uint32 textureSize = static_cast<Uint32>(rgbaSurface->pitch) * static_cast<Uint32>(rgbaSurface->h);
+
 		SDL_GPUTransferBufferCreateInfo transBufferInfo{};
 		transBufferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-		transBufferInfo.size = sizeof(vertices)+sizeof(indices);
+		transBufferInfo.size = textureSize + sizeof(vertices)+sizeof(indices);
 		SDL_GPUTransferBuffer* transBuffer = SDL_CreateGPUTransferBuffer(device_, &transBufferInfo);
 		if (!transBuffer) {
 			SDL_LogError(SDL_LOG_CATEGORY_GPU,
 				"创建传输缓冲区失败：%s", SDL_GetError());
+			SDL_DestroySurface(rgbaSurface);
 			return false;
 		}
 
@@ -109,15 +163,19 @@ namespace fairy {
 		if (!data) {
 			SDL_LogError(SDL_LOG_CATEGORY_GPU,
 				"映射传输缓冲区失败：%s", SDL_GetError());
-
+			SDL_DestroySurface(rgbaSurface);
 			SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
 			return false;
 		}
 		auto* bytes = static_cast<Uint8*>(data);
-		std::memcpy(bytes, vertices, sizeof(vertices));
-		std::memcpy(bytes + sizeof(vertices), indices, sizeof(indices));
-
+		std::memcpy(bytes, rgbaSurface->pixels, textureSize);
+		std::memcpy(bytes+textureSize, vertices, sizeof(vertices));
+		std::memcpy(bytes+textureSize+sizeof(vertices), indices, sizeof(indices));
+		
 		SDL_UnmapGPUTransferBuffer(device_, transBuffer);
+
+		const Uint32 pixelPerRow = static_cast<Uint32>(rgbaSurface->pitch) / 4;
+		SDL_DestroySurface(rgbaSurface);
 
 		SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
 		if (!cmd) {
@@ -131,7 +189,7 @@ namespace fairy {
 
 		SDL_GPUTransferBufferLocation source{};
 		source.transfer_buffer = transBuffer;
-		source.offset = 0;
+		source.offset = textureSize;
 		SDL_GPUBufferRegion destination{};
 		destination.buffer = vertexBuffer_;
 		destination.offset = 0;
@@ -139,11 +197,29 @@ namespace fairy {
 
 		SDL_UploadToGPUBuffer(copyPass,&source,&destination,false);
 		
-		source.offset = sizeof(vertices);
+		source.offset = textureSize+sizeof(vertices);
 		destination.offset = 0;
 		destination.buffer = indexBuffer_;
 		destination.size = sizeof(indices);
 		SDL_UploadToGPUBuffer(copyPass, &source, &destination, false);
+
+		SDL_GPUTextureTransferInfo textureSource{};
+		textureSource.transfer_buffer = transBuffer;
+		textureSource.offset = 0;
+		textureSource.pixels_per_row = pixelPerRow;
+		textureSource.rows_per_layer = textureInfo.height;
+
+		SDL_GPUTextureRegion textureDestination{};
+		textureDestination.texture = texture_;
+		textureDestination.mip_level = 0;
+		textureDestination.layer = 0;
+		textureDestination.x = 0;
+		textureDestination.y = 0;
+		textureDestination.z = 0;
+		textureDestination.w = textureInfo.width;
+		textureDestination.h = textureInfo.height;
+		textureDestination.d = 1;
+		SDL_UploadToGPUTexture(copyPass, &textureSource, &textureDestination, false);
 
 		SDL_EndGPUCopyPass(copyPass);
 
@@ -153,7 +229,24 @@ namespace fairy {
 		}
 		SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
 		//TODO std::format("渲染器Renderer 初始化完成");
-		return ok;
+		if (!ok) { return false; }
+
+		//=============================//
+		SDL_GPUSamplerCreateInfo samplerInfo{};
+		samplerInfo.min_filter = SDL_GPU_FILTER_LINEAR;
+		samplerInfo.mag_filter = SDL_GPU_FILTER_LINEAR;
+		samplerInfo.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+		samplerInfo.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+		samplerInfo.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+		samplerInfo.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+		sampler_ = SDL_CreateGPUSampler(device_, &samplerInfo);
+		if (!sampler_) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU,"创建采样器失败：%s",SDL_GetError());
+			return false;
+		}
+		SDL_Log("采样器创建成功!");
+
+		return true;
 	}
 
 	bool Renderer::createTrianglePipeline() {
@@ -176,6 +269,7 @@ namespace fairy {
 		psInfo.entrypoint = "PSMain";
 		psInfo.format = SDL_GPU_SHADERFORMAT_DXIL;
 		psInfo.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+		psInfo.num_samplers = 1;
 		SDL_GPUShader* ps = SDL_CreateGPUShader(device_, &psInfo);
 		if (!ps) {
 			//todo : log
@@ -201,7 +295,7 @@ namespace fairy {
 		layout.pitch = sizeof(Vertex);
 		layout.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
-		SDL_GPUVertexAttribute attributes[2]{};
+		SDL_GPUVertexAttribute attributes[3]{};
 		attributes[0].location = 0;
 		attributes[0].buffer_slot = layout.slot;
 		attributes[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
@@ -210,11 +304,15 @@ namespace fairy {
 		attributes[1].buffer_slot = layout.slot;
 		attributes[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
 		attributes[1].offset = offsetof(Vertex, r);
+		attributes[2].location = 2;
+		attributes[2].buffer_slot = layout.slot;
+		attributes[2].offset = offsetof(Vertex, u);
+		attributes[2].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
 
 		pInfo.vertex_input_state.vertex_buffer_descriptions = &layout;
 		pInfo.vertex_input_state.num_vertex_buffers = 1;
 		pInfo.vertex_input_state.vertex_attributes = attributes;
-		pInfo.vertex_input_state.num_vertex_attributes = 2;
+		pInfo.vertex_input_state.num_vertex_attributes = static_cast<Uint32>(std::size(attributes));
 
 		pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pInfo);
 		SDL_ReleaseGPUShader(device_, vs);
@@ -237,6 +335,11 @@ namespace fairy {
 		indexBinding.buffer = indexBuffer_;
 		indexBinding.offset = 0;
 		SDL_BindGPUIndexBuffer(renderPass_,&indexBinding, SDL_GPU_INDEXELEMENTSIZE_16BIT);
+
+		SDL_GPUTextureSamplerBinding textureBinding{};
+		textureBinding.sampler = sampler_;
+		textureBinding.texture = texture_;
+		SDL_BindGPUFragmentSamplers(renderPass_, 0, &textureBinding, 1);
 
 		SDL_DrawGPUIndexedPrimitives(renderPass_, static_cast<Uint32>(std::size(indices)), 1, 0, 0,0);
 	}
