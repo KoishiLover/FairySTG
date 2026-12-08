@@ -9,32 +9,59 @@
 #include<cstddef>
 #include<cstring>
 #include<iterator>
+#include<span>
 namespace fairy {
-	struct Vertex {
-		float x, y;
-		float r, g, b;
-		float u, v;
-	};
-	constexpr float aspectRatio = 960.0f / 540.0f;
-	constexpr float halfHeight = 0.5f;
-	constexpr float halfWidth = halfHeight / aspectRatio;
-	constexpr Vertex vertices[] = {
-		{-halfWidth,  halfHeight, 1.0f,  0.73f, 0.0f,  0.0f, 0.0f},
-		{ halfWidth,  halfHeight, 0.5f,  1.0f,  0.0f,  1.0f, 0.0f},
-		{ halfWidth, -halfHeight, 0.28f, 0.66f, 1.0f,  1.0f, 1.0f},
-		{-halfWidth, -halfHeight, 0.63f, 0.63f, 0.72f, 0.0f, 1.0f}
-	};
-	constexpr Uint16 indices[] = {
-		0,1,2,
-		0,2,3
+	namespace {
+		SDL_GPUShader* createShader(
+			SDL_GPUDevice* device,
+			std::span<const Uint8>code,
+			const char* entryPoint,
+			SDL_GPUShaderStage stage,
+			Uint32 numSamplers = 0) 
+		{
+			SDL_GPUShaderCreateInfo info{};
+			info.code = code.data();
+			info.code_size = code.size_bytes();
+			info.entrypoint = entryPoint;
+			info.stage = stage; 
+			info.format = SDL_GPU_SHADERFORMAT_DXIL;
+			info.num_samplers = numSamplers;
+			auto* shader = SDL_CreateGPUShader(device, &info);
+			if (!shader) {
+				SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建着色器: %s  失败:%s", entryPoint, SDL_GetError());
+				return nullptr;
+			}
+			return shader;
+		}
+
+		struct Vertex {
+			float x, y;
+			float r, g, b;
+			float u, v;
+		};
+
+		constexpr float aspectRatio = 960.0f / 540.0f;
+		constexpr float halfHeight = 0.5f;
+		constexpr float halfWidth = halfHeight / aspectRatio;
+		constexpr Vertex spriteVertices[] = {
+			{ -halfWidth,  halfHeight, 1.0f,  0.73f, 0.0f,  0.0f, 0.0f },
+			{ halfWidth,  halfHeight, 0.5f,  1.0f,  0.0f,  1.0f, 0.0f },
+			{ halfWidth, -halfHeight, 0.28f, 0.66f, 1.0f,  1.0f, 1.0f },
+			{ -halfWidth, -halfHeight, 0.63f, 0.63f, 0.72f, 0.0f, 1.0f }
+		};
+		constexpr Uint16 spriteIndices[] = {
+			0,1,2,
+			0,2,3
+		};
+
 	};
 	Renderer::~Renderer() {
 		if (device_) {
-			if (vertexBuffer_) {
-				SDL_ReleaseGPUBuffer(device_, vertexBuffer_);
+			if (spriteGeometry_.vertexBuffer) {
+				SDL_ReleaseGPUBuffer(device_, spriteGeometry_.vertexBuffer);
 			}
-			if (indexBuffer_) {
-				SDL_ReleaseGPUBuffer(device_, indexBuffer_);
+			if (spriteGeometry_.indexBuffer) {
+				SDL_ReleaseGPUBuffer(device_, spriteGeometry_.indexBuffer);
 			}
 			if (pipeline_) {
 				SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
@@ -51,187 +78,49 @@ namespace fairy {
 	}
 
 	bool Renderer::init(SDL_Window* window) {
-	
-		//TODO std::format("开始初始化渲染器 Renderer");
-		window_ = window;
-		if (!window_) {
-			//TODO std::format("Window窗口无效");
-			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "初始化渲染器失败：窗口指针为空");
+		SDL_Log("开始创建渲染器");
+
+		if (!createDevice(window)) {
 			return false;
 		}
 
-		SDL_GPUDevice* device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL,false,"direct3d12");
+		if (!createSpritePipeline()) {
+			return false;
+		}
+
+		if (!createGeometry()) {
+			return false;
+		}
+
+		if (!createSampler()) {
+			return false;
+		}
+		
+		return true;
+	}
+	bool Renderer::createDevice(SDL_Window* window) {
+		if (!window) {
+			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "渲染器创建失败:窗口指针为空!");
+			return false;
+		}
+		SDL_GPUDevice* device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, "direct3d12");
 		if (!device) {
-			//TODO std::format("创建SDL_GPUDevice时出错 : {}", SDL_GetError());
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建 GPU 设备失败：%s", SDL_GetError());
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "渲染器创建失败,创建设备时出错:%s", SDL_GetError());
 			return false;
 		}
-		//TODO std::format("创建SDL_GPUDevice完成");
-
-
-		//将GPU Device 与 窗口关联起来
+		SDL_Log("创建GPU设备成功");
 		if (!SDL_ClaimWindowForGPUDevice(device, window)) {
-			//TODO std::format("将GPU Device与窗口关联时出错 : {}", SDL_GetError());
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "将窗口关联到 GPU 设备失败：%s", SDL_GetError());
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "渲染器创建失败,将设备关联到窗口时出错:%s", SDL_GetError());
 			SDL_DestroyGPUDevice(device);
 			return false;
 		}
-		//TODO std::format("将GPU Device 与窗口关联完成");
-
+		window_ = window;
 		device_ = device;
-		if (!createTrianglePipeline()) {
-			return false;
-		}
-		//==========================//
-		SDL_Surface* surface = SDL_LoadPNG("D:\\TakumaYaya\\Workspace\\visual-studio\\STG_Engine\\assets\\test\\hater.png");
-		if (!surface) {
-			SDL_LogError(
-				SDL_LOG_CATEGORY_RENDER,
-				"加载图片失败：%s",
-				SDL_GetError()
-			);
-			return false;
-		}
-		SDL_Log("图片加载成功~ 宽度:%d, 高度:%d, Pitch:%d, 格式:%s",
-			surface->w,surface->h,surface->pitch,SDL_GetPixelFormatName(surface->format));
-		SDL_Surface* rgbaSurface = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
-		SDL_DestroySurface(surface);
-		if (!rgbaSurface) {
-			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "转换格式失败:%s", SDL_GetError());
-			return false;
-		}
-		SDL_Log("图片转化成功~ 宽度:%d, 高度:%d, Pitch:%d, 格式:%s", 
-			rgbaSurface->w, rgbaSurface->h, rgbaSurface->pitch, SDL_GetPixelFormatName(rgbaSurface->format));
+		SDL_Log("设备与窗口关联成功");
+		return true;
+	}
 
-		SDL_GPUTextureCreateInfo textureInfo{};
-		textureInfo.type = SDL_GPU_TEXTURETYPE_2D;
-		textureInfo.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-		textureInfo.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-		textureInfo.width = static_cast<Uint32>(rgbaSurface->w);
-		textureInfo.height = static_cast<Uint32>(rgbaSurface->h);
-		textureInfo.layer_count_or_depth = 1;
-		textureInfo.num_levels = 1;
-		textureInfo.sample_count = SDL_GPU_SAMPLECOUNT_1;
-
-		texture_ = SDL_CreateGPUTexture(device_, &textureInfo);
-		if (!texture_) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU,"创建GPU纹理失败：%s",SDL_GetError());
-			SDL_DestroySurface(rgbaSurface);
-			return false;
-		}
-		SDL_Log("GPU纹理创建成功！");
-		//===========================//
-		SDL_GPUBufferCreateInfo vertexInfo{};
-		vertexInfo.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-		vertexInfo.size = sizeof(vertices);
-		vertexBuffer_ = SDL_CreateGPUBuffer(device_, &vertexInfo);
-		if (!vertexBuffer_) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建顶点缓冲区失败:%s", SDL_GetError());
-			SDL_DestroySurface(rgbaSurface);
-			return false;
-		}
-
-		//创建索引缓冲区
-		SDL_GPUBufferCreateInfo indexInfo{};
-		indexInfo.usage = SDL_GPU_BUFFERUSAGE_INDEX;
-		indexInfo.size = sizeof(indices);
-		indexBuffer_ = SDL_CreateGPUBuffer(device_, &indexInfo);
-		if (!indexBuffer_) {
-			SDL_LogError(
-				SDL_LOG_CATEGORY_GPU,
-				"创建索引缓冲区失败：%s",
-				SDL_GetError()
-			);
-			SDL_DestroySurface(rgbaSurface);
-			return false;
-		}
-
-		const Uint32 textureSize = static_cast<Uint32>(rgbaSurface->pitch) * static_cast<Uint32>(rgbaSurface->h);
-
-		SDL_GPUTransferBufferCreateInfo transBufferInfo{};
-		transBufferInfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-		transBufferInfo.size = textureSize + sizeof(vertices)+sizeof(indices);
-		SDL_GPUTransferBuffer* transBuffer = SDL_CreateGPUTransferBuffer(device_, &transBufferInfo);
-		if (!transBuffer) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU,
-				"创建传输缓冲区失败：%s", SDL_GetError());
-			SDL_DestroySurface(rgbaSurface);
-			return false;
-		}
-
-		void* data = SDL_MapGPUTransferBuffer(device_, transBuffer, false);
-		if (!data) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU,
-				"映射传输缓冲区失败：%s", SDL_GetError());
-			SDL_DestroySurface(rgbaSurface);
-			SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
-			return false;
-		}
-		auto* bytes = static_cast<Uint8*>(data);
-		std::memcpy(bytes, rgbaSurface->pixels, textureSize);
-		std::memcpy(bytes+textureSize, vertices, sizeof(vertices));
-		std::memcpy(bytes+textureSize+sizeof(vertices), indices, sizeof(indices));
-		
-		SDL_UnmapGPUTransferBuffer(device_, transBuffer);
-
-		const Uint32 pixelPerRow = static_cast<Uint32>(rgbaSurface->pitch) / 4;
-		SDL_DestroySurface(rgbaSurface);
-
-		SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
-		if (!cmd) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU,
-				"获取上传命令缓冲区失败：%s", SDL_GetError());
-			SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
-			return false;
-		}
-
-		SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(cmd);
-
-		SDL_GPUTransferBufferLocation source{};
-		source.transfer_buffer = transBuffer;
-		source.offset = textureSize;
-		SDL_GPUBufferRegion destination{};
-		destination.buffer = vertexBuffer_;
-		destination.offset = 0;
-		destination.size = sizeof(vertices);
-
-		SDL_UploadToGPUBuffer(copyPass,&source,&destination,false);
-		
-		source.offset = textureSize+sizeof(vertices);
-		destination.offset = 0;
-		destination.buffer = indexBuffer_;
-		destination.size = sizeof(indices);
-		SDL_UploadToGPUBuffer(copyPass, &source, &destination, false);
-
-		SDL_GPUTextureTransferInfo textureSource{};
-		textureSource.transfer_buffer = transBuffer;
-		textureSource.offset = 0;
-		textureSource.pixels_per_row = pixelPerRow;
-		textureSource.rows_per_layer = textureInfo.height;
-
-		SDL_GPUTextureRegion textureDestination{};
-		textureDestination.texture = texture_;
-		textureDestination.mip_level = 0;
-		textureDestination.layer = 0;
-		textureDestination.x = 0;
-		textureDestination.y = 0;
-		textureDestination.z = 0;
-		textureDestination.w = textureInfo.width;
-		textureDestination.h = textureInfo.height;
-		textureDestination.d = 1;
-		SDL_UploadToGPUTexture(copyPass, &textureSource, &textureDestination, false);
-
-		SDL_EndGPUCopyPass(copyPass);
-
-		bool ok = SDL_SubmitGPUCommandBuffer(cmd);
-		if (!ok) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU,"提交上传命令失败：%s", SDL_GetError());
-		}
-		SDL_ReleaseGPUTransferBuffer(device_, transBuffer);
-		//TODO std::format("渲染器Renderer 初始化完成");
-		if (!ok) { return false; }
-
-		//=============================//
+	bool Renderer::createSampler() {
 		SDL_GPUSamplerCreateInfo samplerInfo{};
 		samplerInfo.min_filter = SDL_GPU_FILTER_LINEAR;
 		samplerInfo.mag_filter = SDL_GPU_FILTER_LINEAR;
@@ -241,98 +130,180 @@ namespace fairy {
 		samplerInfo.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
 		sampler_ = SDL_CreateGPUSampler(device_, &samplerInfo);
 		if (!sampler_) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU,"创建采样器失败：%s",SDL_GetError());
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建采样器失败:%s", SDL_GetError());
 			return false;
 		}
 		SDL_Log("采样器创建成功!");
-
 		return true;
 	}
 
-	bool Renderer::createTrianglePipeline() {
-		SDL_GPUShaderCreateInfo vsInfo{};
-		vsInfo.code = triangleVS; 
-		vsInfo.code_size = sizeof(triangleVS);
-		vsInfo.entrypoint = "VSMain";
-		vsInfo.format = SDL_GPU_SHADERFORMAT_DXIL;
-		vsInfo.stage = SDL_GPU_SHADERSTAGE_VERTEX;
-		SDL_GPUShader* vs = SDL_CreateGPUShader(device_,&vsInfo);
+	bool Renderer::createSpritePipeline() {
+		SDL_GPUGraphicsPipelineCreateInfo pipelineInfo{};
+		//Shader
+		SDL_GPUShader* vs = createShader(device_, triangleVS, "VSMain", SDL_GPU_SHADERSTAGE_VERTEX);
 		if (!vs) {
-			//todo : log
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建顶点着色器 VSMain 失败：%s", SDL_GetError());
 			return false;
 		}
-
-		SDL_GPUShaderCreateInfo psInfo{};
-		psInfo.code = trianglePS;
-		psInfo.code_size = sizeof(trianglePS);
-		psInfo.entrypoint = "PSMain";
-		psInfo.format = SDL_GPU_SHADERFORMAT_DXIL;
-		psInfo.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
-		psInfo.num_samplers = 1;
-		SDL_GPUShader* ps = SDL_CreateGPUShader(device_, &psInfo);
+		SDL_GPUShader* ps = createShader(device_, trianglePS, "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
 		if (!ps) {
-			//todo : log
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建像素着色器 PSMain 失败：%s", SDL_GetError());
 			SDL_ReleaseGPUShader(device_,vs);
 			return false;
 		}
+		pipelineInfo.vertex_shader = vs;
+		pipelineInfo.fragment_shader = ps;
 
-		SDL_GPUGraphicsPipelineCreateInfo pInfo{};
-		//着色器
-		pInfo.vertex_shader = vs;
-		pInfo.fragment_shader = ps;
-		//图元类型:三角形
-		pInfo.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+		//图元拓扑
+		pipelineInfo.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+
+		//顶点输入
+		constexpr SDL_GPUVertexBufferDescription layout{
+			.slot = 0,
+			.pitch = sizeof(Vertex),
+			.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX
+		};
+		constexpr SDL_GPUVertexAttribute attributes[] = {
+			{	//Position
+				.location = 0,
+				.buffer_slot = layout.slot,
+				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+				.offset = offsetof(Vertex,x)
+			},
+			{	//Color
+				.location = 1,
+				.buffer_slot = layout.slot,
+				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+				.offset = offsetof(Vertex,r),
+			},
+			{	//UV
+				.location = 2,
+				.buffer_slot = layout.slot,
+				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+				.offset = offsetof(Vertex,u)
+			}
+		};
+		pipelineInfo.vertex_input_state.vertex_buffer_descriptions = &layout;
+		pipelineInfo.vertex_input_state.num_vertex_buffers = 1;
+		pipelineInfo.vertex_input_state.vertex_attributes = attributes;
+		pipelineInfo.vertex_input_state.num_vertex_attributes = static_cast<Uint32>(std::size(attributes));
+		
 		//渲染目标
-		SDL_GPUColorTargetDescription colorTarget{};
-		colorTarget.format = SDL_GetGPUSwapchainTextureFormat(device_, window_);
-		pInfo.target_info.color_target_descriptions = &colorTarget;
-		pInfo.target_info.num_color_targets = 1;
+		const SDL_GPUColorTargetDescription colorTarget{.format= SDL_GetGPUSwapchainTextureFormat(device_,window_)};
+		pipelineInfo.target_info.color_target_descriptions = &colorTarget;
+		pipelineInfo.target_info.num_color_targets = 1;
 
-		SDL_GPUVertexBufferDescription layout{};
-		layout.slot = 0;
-		layout.pitch = sizeof(Vertex);
-		layout.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+		pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pipelineInfo);
+		if (!pipeline_) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建精灵渲染管线时失败:%s", SDL_GetError());
+		}
 
-		SDL_GPUVertexAttribute attributes[3]{};
-		attributes[0].location = 0;
-		attributes[0].buffer_slot = layout.slot;
-		attributes[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
-		attributes[0].offset = offsetof(Vertex, x);
-		attributes[1].location = 1;
-		attributes[1].buffer_slot = layout.slot;
-		attributes[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-		attributes[1].offset = offsetof(Vertex, r);
-		attributes[2].location = 2;
-		attributes[2].buffer_slot = layout.slot;
-		attributes[2].offset = offsetof(Vertex, u);
-		attributes[2].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
-
-		pInfo.vertex_input_state.vertex_buffer_descriptions = &layout;
-		pInfo.vertex_input_state.num_vertex_buffers = 1;
-		pInfo.vertex_input_state.vertex_attributes = attributes;
-		pInfo.vertex_input_state.num_vertex_attributes = static_cast<Uint32>(std::size(attributes));
-
-		pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pInfo);
 		SDL_ReleaseGPUShader(device_, vs);
 		SDL_ReleaseGPUShader(device_, ps);
+
+		return pipeline_ != nullptr;
+	}
+
+	bool Renderer::createGeometry() {
+		constexpr Uint32 vertexSize = sizeof(spriteVertices);
+		constexpr Uint32 indexSize = sizeof(spriteIndices);
+
+		constexpr SDL_GPUBufferCreateInfo vertexInfo{
+			.usage = SDL_GPU_BUFFERUSAGE_VERTEX,
+			.size = vertexSize
+		};
+		spriteGeometry_.vertexBuffer = SDL_CreateGPUBuffer(device_, &vertexInfo);
+		if (!spriteGeometry_.vertexBuffer) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建顶点缓冲区失败:%s", SDL_GetError());
+			return false;
+		}
 		
+		constexpr SDL_GPUBufferCreateInfo indexInfo{
+			.usage = SDL_GPU_BUFFERUSAGE_INDEX,
+			.size = indexSize
+		};
+		spriteGeometry_.indexBuffer = SDL_CreateGPUBuffer(device_, &indexInfo);
+		if (!spriteGeometry_.indexBuffer) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建索引缓冲区失败:%s", SDL_GetError());
+			return false;
+		}
 
+		constexpr SDL_GPUTransferBufferCreateInfo transferInfo{
+			.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+			.size = vertexSize + indexSize
+		};
 
-		return pipeline_ !=nullptr;
+		auto* transferBuffer = SDL_CreateGPUTransferBuffer(device_, &transferInfo);
+		if (!transferBuffer) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建传输缓冲区失败:%s", SDL_GetError());
+			return false;
+		}
+
+		void* data = SDL_MapGPUTransferBuffer(device_, transferBuffer, false);
+		if (!data) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "映射传输缓冲区时失败:%s", SDL_GetError());
+			SDL_ReleaseGPUTransferBuffer(device_, transferBuffer);
+			return false;
+		}
+
+		auto* bytes = static_cast<Uint8*>(data);
+		std::memcpy(bytes, spriteVertices, vertexSize);
+		std::memcpy(bytes + vertexSize, spriteIndices, indexSize);
+
+		SDL_UnmapGPUTransferBuffer(device_, transferBuffer);
+
+		auto* cmdBuffer = SDL_AcquireGPUCommandBuffer(device_);
+		if (!cmdBuffer) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "获取上传命令缓冲区失败:%s", SDL_GetError());
+			SDL_ReleaseGPUTransferBuffer(device_, transferBuffer);
+			return false;
+		}
+
+		auto* copyPass = SDL_BeginGPUCopyPass(cmdBuffer);
+
+		SDL_GPUTransferBufferLocation source = {
+			.transfer_buffer = transferBuffer ,
+			.offset = 0
+		};
+		SDL_GPUBufferRegion destination = {
+			.buffer = spriteGeometry_.vertexBuffer,
+			.offset = 0 ,
+			.size = vertexSize
+		};
+		SDL_UploadToGPUBuffer(copyPass, &source, &destination, false);
+
+		source.offset = vertexSize;
+		destination.buffer = spriteGeometry_.indexBuffer;
+		destination.offset = 0;
+		destination.size = indexSize;
+		SDL_UploadToGPUBuffer(copyPass, &source, &destination, false);
+
+		SDL_EndGPUCopyPass(copyPass);
+		
+		const bool ok = SDL_SubmitGPUCommandBuffer(cmdBuffer);
+		if (!ok) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "提交上传命令时失败:%s", SDL_GetError());
+		} else {
+			spriteGeometry_.indexCount = static_cast<Uint32>(std::size(spriteIndices));
+		}
+
+		SDL_ReleaseGPUTransferBuffer(device_, transferBuffer);
+
+		return ok;
 	}
 
 	void Renderer::drawTriangle() {
+		if (!texture_) {
+			return;
+		}
+
 		SDL_BindGPUGraphicsPipeline(renderPass_, pipeline_);
 
 		SDL_GPUBufferBinding vertexBinding{};
-		vertexBinding.buffer = vertexBuffer_;
+		vertexBinding.buffer = spriteGeometry_.vertexBuffer;
 		vertexBinding.offset = 0;
 		SDL_BindGPUVertexBuffers(renderPass_, 0, &vertexBinding, 1);
 
 		SDL_GPUBufferBinding indexBinding{};
-		indexBinding.buffer = indexBuffer_;
+		indexBinding.buffer = spriteGeometry_.indexBuffer;
 		indexBinding.offset = 0;
 		SDL_BindGPUIndexBuffer(renderPass_,&indexBinding, SDL_GPU_INDEXELEMENTSIZE_16BIT);
 
@@ -341,7 +312,7 @@ namespace fairy {
 		textureBinding.texture = texture_;
 		SDL_BindGPUFragmentSamplers(renderPass_, 0, &textureBinding, 1);
 
-		SDL_DrawGPUIndexedPrimitives(renderPass_, static_cast<Uint32>(std::size(indices)), 1, 0, 0,0);
+		SDL_DrawGPUIndexedPrimitives(renderPass_, spriteGeometry_.indexCount, 1, 0, 0, 0);
 	}
 
 	bool Renderer::beginRender() {
