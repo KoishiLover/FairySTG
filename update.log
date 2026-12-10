@@ -25,3 +25,7 @@
 2026//12.8
 @version FairySTG v0.1.0
 @desc    抽象封装了已有代码
+
+2026//12.10
+@version FairySTG v0.1.0
+@desc    封装了纹理类，实现了drawSprite

@@ -5,9 +5,15 @@ namespace fairy {
 		if (!platform_.init()) {
 			return false;
 		}
+
 		if (!renderer_.init(platform_.getWindow())) {
 			return false;
 		}
+
+		if (!testTexture_.loadFromFile(renderer_.device(), "D:\\TakumaYaya\\Workspace\\visual-studio\\STG_Engine\\assets\\test\\hater.png")) {
+			return false;
+		}
+
 		return true;
 	}
 
@@ -26,7 +32,8 @@ namespace fairy {
 		if (renderer_.beginRender()) {
 			//TODO 未来做性能分析处理
 
-			renderer_.drawTriangle();//TEST:画三角形
+			renderer_.drawSprite(testTexture_);
+	
 			renderer_.endRender();
 			//TODO 未来做性能分析处理
 		}

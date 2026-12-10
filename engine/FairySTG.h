@@ -2,6 +2,7 @@
 #define FAIRYSTG_H
 #include"platform/platform.h"
 #include"render/render.h"
+#include"render/texture.h"
 
 namespace fairy {
 	class FairySTG {
@@ -13,6 +14,7 @@ namespace fairy {
 	private:
 		Platform platform_;
 		Renderer renderer_;
+		Texture testTexture_;
 		bool running_ = true;
 
 		void RenderFrame(); 

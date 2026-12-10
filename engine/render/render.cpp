@@ -1,4 +1,5 @@
 #include"render.h"
+#include"texture.h"
 #include"shader/triangleVS.h"
 #include"shader/trianglePS.h"
 #include<SDL3/SDL_gpu.h>
@@ -66,9 +67,7 @@ namespace fairy {
 			if (pipeline_) {
 				SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
 			}
-			if (texture_) {
-				SDL_ReleaseGPUTexture(device_, texture_);
-			}
+
 			if (sampler_) {
 				SDL_ReleaseGPUSampler(device_, sampler_);
 			}
@@ -290,31 +289,6 @@ namespace fairy {
 		return ok;
 	}
 
-	void Renderer::drawTriangle() {
-		if (!texture_) {
-			return;
-		}
-
-		SDL_BindGPUGraphicsPipeline(renderPass_, pipeline_);
-
-		SDL_GPUBufferBinding vertexBinding{};
-		vertexBinding.buffer = spriteGeometry_.vertexBuffer;
-		vertexBinding.offset = 0;
-		SDL_BindGPUVertexBuffers(renderPass_, 0, &vertexBinding, 1);
-
-		SDL_GPUBufferBinding indexBinding{};
-		indexBinding.buffer = spriteGeometry_.indexBuffer;
-		indexBinding.offset = 0;
-		SDL_BindGPUIndexBuffer(renderPass_,&indexBinding, SDL_GPU_INDEXELEMENTSIZE_16BIT);
-
-		SDL_GPUTextureSamplerBinding textureBinding{};
-		textureBinding.sampler = sampler_;
-		textureBinding.texture = texture_;
-		SDL_BindGPUFragmentSamplers(renderPass_, 0, &textureBinding, 1);
-
-		SDL_DrawGPUIndexedPrimitives(renderPass_, spriteGeometry_.indexCount, 1, 0, 0, 0);
-	}
-
 	bool Renderer::beginRender() {
 		commandBuffer_ = SDL_AcquireGPUCommandBuffer(device_);
 		if (!commandBuffer_) {
@@ -338,5 +312,36 @@ namespace fairy {
 		SDL_SubmitGPUCommandBuffer(commandBuffer_);
 	}
 
+	void Renderer::drawSprite(const Texture& texture) {
+		auto* handle = texture.handle();
+		if (!handle) {
+			return;
+		}
+
+		SDL_BindGPUGraphicsPipeline(renderPass_, pipeline_);
+
+		const SDL_GPUBufferBinding vertexBinding{
+			.buffer = spriteGeometry_.vertexBuffer,
+			.offset = 0
+		};
+
+		SDL_BindGPUVertexBuffers(renderPass_, 0, &vertexBinding, 1);
+
+		const SDL_GPUBufferBinding indexBinding{
+			.buffer = spriteGeometry_.indexBuffer,
+			.offset = 0
+		};
+
+		SDL_BindGPUIndexBuffer(renderPass_, &indexBinding, SDL_GPU_INDEXELEMENTSIZE_16BIT);
+
+		const SDL_GPUTextureSamplerBinding texBinding{
+			.texture = handle,
+			.sampler = sampler_
+		};
+
+		SDL_BindGPUFragmentSamplers(renderPass_, 0, &texBinding, 1);
+
+		SDL_DrawGPUIndexedPrimitives(renderPass_, spriteGeometry_.indexCount, 1, 0, 0, 0);
+	}
 	
 }
