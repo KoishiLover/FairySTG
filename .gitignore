@@ -8,4 +8,4 @@
 # Machine-specific CMake presets
 /CMakeUserPresets.json
 
-.obj
+*.obj
