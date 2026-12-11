@@ -1,3 +1,10 @@
+cbuffer SpriteParams : register(b0, space1)
+{
+    float4 spriteRect;
+    float4 rotation;
+    float4 uvRect;
+}
+
 Texture2D spriteTexture : register(t0, space2);
 SamplerState spriteSampler : register(s0, space2);
 
@@ -18,9 +25,19 @@ struct VSOutput
 VSOutput VSMain(VSInput input) 
 {
     VSOutput output;
-    output.position = float4(input.position,0.0,1.0);
+    
+    float2 offset = input.position * spriteRect.zw;
+    
+    float2 rotated = float2(
+        offset.x * rotation.x - offset.y * rotation.y ,
+        offset.x * rotation.y + offset.y * rotation.x 
+    );
+    
+    float2 position = spriteRect.xy + rotated * rotation.zw;
+    output.position = float4(position, 0.0f, 1.0);
+    
     output.color = input.color;
-    output.uv = input.uv;
+    output.uv = uvRect.xy + input.uv * uvRect.zw;
     return output;
 }
 

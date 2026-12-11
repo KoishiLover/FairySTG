@@ -10,9 +10,26 @@ namespace fairy {
 			return false;
 		}
 
-		if (!testTexture_.loadFromFile(renderer_.device(), "D:\\TakumaYaya\\Workspace\\visual-studio\\STG_Engine\\assets\\test\\hater.png")) {
+		if (!resources_.loadTexture(renderer_.device(), "hater", "D:\\TakumaYaya\\Workspace\\visual-studio\\STG_Engine\\assets\\test\\hater.png")
+		    || !resources_.loadSprite("hater", "hater.full")) {
 			return false;
 		}
+
+		fullSprite_ = resources_.findSprite("hater.full");
+		if (!fullSprite_) {
+			return false;
+		}
+		const SDL_FRect& full = fullSprite_->rect();
+		const float halfWidth = full.w * 0.5f;
+		if (!resources_.loadSprite("hater", "hater.rightHalf", halfWidth, 0.0f, halfWidth, full.h)) {
+			return false;
+		}
+		rightHalfSprite_ = resources_.findSprite("hater.rightHalf");
+		if (!rightHalfSprite_) {
+			return false;
+		}
+
+		worldSystem_.AddWorld(0, { 480.0f,270.0f });
 
 		return true;
 	}
@@ -32,8 +49,10 @@ namespace fairy {
 		if (renderer_.beginRender()) {
 			//TODO 未来做性能分析处理
 
-			renderer_.drawSprite(testTexture_);
-	
+			worldSystem_.SetWorld(0);
+			renderer_.drawSprite(*fullSprite_, -200.0f, 0.0f);
+			renderer_.drawSprite(*rightHalfSprite_, 200.0f, 0.0f);
+
 			renderer_.endRender();
 			//TODO 未来做性能分析处理
 		}

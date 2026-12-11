@@ -2,7 +2,8 @@
 #define FAIRYSTG_H
 #include"platform/platform.h"
 #include"render/render.h"
-#include"render/texture.h"
+#include "resource/resource_manager.h"
+#include"world/worldSystem.h"
 
 namespace fairy {
 	class FairySTG {
@@ -13,8 +14,15 @@ namespace fairy {
 		bool init();
 	private:
 		Platform platform_;
-		Renderer renderer_;
-		Texture testTexture_;
+
+		WorldSystem worldSystem_;
+
+		Renderer renderer_{worldSystem_};
+
+		ResourceManager resources_;
+		const Sprite* fullSprite_ = nullptr;
+		const Sprite* rightHalfSprite_ = nullptr;
+
 		bool running_ = true;
 
 		void RenderFrame(); 

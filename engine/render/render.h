@@ -12,14 +12,14 @@ struct SDL_GPUGraphicsPipeline;
 struct SDL_GPUBuffer;
 struct SDL_GPUSampler;
 
-
-
 namespace fairy {
 	class Texture;
+	class Sprite;
+	class WorldSystem;
 
 	class Renderer {
 	public:
-		Renderer() = default;
+		explicit Renderer(const WorldSystem& worlds);
 
 		~Renderer();
 
@@ -32,7 +32,7 @@ namespace fairy {
 		SDL_GPUDevice* device() const noexcept { return device_; }
 
 		//@desc 绘制纹理
-		void drawSprite(const Texture& texture);
+		void drawSprite(const Sprite& sprite, float x, float y, float rot =0.0f, float scaleX = 1.0f, float scaleY = 1.0f);
 
 	private:
 		struct GeometryBuffer {
@@ -54,6 +54,8 @@ namespace fairy {
 		GeometryBuffer spriteGeometry_;
 
 		SDL_GPUSampler* sampler_ = nullptr;
+
+		const WorldSystem& worlds_;
 
 		//@desc 创建GPU设备
 		bool createDevice(SDL_Window* window);

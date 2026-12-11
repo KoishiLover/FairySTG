@@ -29,3 +29,8 @@
 2026//12.10
 @version FairySTG v0.1.0
 @desc    封装了纹理类，实现了drawSprite
+
+2026//12.11
+@version FairySTG v0.1.0
+@desc    封装了精灵类并和纹理类一起转移至resource\texture\
+		 初步封装了ResourceManager

@@ -1,5 +1,7 @@
+#include"../world/worldSystem.h"
 #include"render.h"
-#include"texture.h"
+#include"../resource/texture/texture.h"
+#include"../resource/texture/sprite.h"
 #include"shader/triangleVS.h"
 #include"shader/trianglePS.h"
 #include<SDL3/SDL_gpu.h>
@@ -11,6 +13,8 @@
 #include<cstring>
 #include<iterator>
 #include<span>
+#include<cmath>
+#include<numbers>
 namespace fairy {
 	namespace {
 		SDL_GPUShader* createShader(
@@ -18,7 +22,9 @@ namespace fairy {
 			std::span<const Uint8>code,
 			const char* entryPoint,
 			SDL_GPUShaderStage stage,
-			Uint32 numSamplers = 0) 
+			Uint32 numSamplers = 0,
+			Uint32 numUniformBuffers = 0
+		) 
 		{
 			SDL_GPUShaderCreateInfo info{};
 			info.code = code.data();
@@ -27,6 +33,7 @@ namespace fairy {
 			info.stage = stage; 
 			info.format = SDL_GPU_SHADERFORMAT_DXIL;
 			info.num_samplers = numSamplers;
+			info.num_uniform_buffers = numUniformBuffers;
 			auto* shader = SDL_CreateGPUShader(device, &info);
 			if (!shader) {
 				SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建着色器: %s  失败:%s", entryPoint, SDL_GetError());
@@ -41,14 +48,14 @@ namespace fairy {
 			float u, v;
 		};
 
-		constexpr float aspectRatio = 960.0f / 540.0f;
-		constexpr float halfHeight = 0.5f;
-		constexpr float halfWidth = halfHeight / aspectRatio;
+		constexpr float canvasWidth = 960.0f;
+		constexpr float canvasHeight = 540.0f;
+
 		constexpr Vertex spriteVertices[] = {
-			{ -halfWidth,  halfHeight, 1.0f,  0.73f, 0.0f,  0.0f, 0.0f },
-			{ halfWidth,  halfHeight, 0.5f,  1.0f,  0.0f,  1.0f, 0.0f },
-			{ halfWidth, -halfHeight, 0.28f, 0.66f, 1.0f,  1.0f, 1.0f },
-			{ -halfWidth, -halfHeight, 0.63f, 0.63f, 0.72f, 0.0f, 1.0f }
+			{ -0.5f,  0.5f, 1.0f,  0.73f, 0.0f, 0.0f, 0.0f }, // 左上
+			{  0.5f,  0.5f, 0.5f,  1.0f,  0.0f, 1.0f, 0.0f }, // 右上
+			{  0.5f, -0.5f, 0.28f, 0.66f, 1.0f, 1.0f, 1.0f }, // 右下
+			{ -0.5f, -0.5f, 0.63f, 0.0f,  0.72f, 0.0f, 1.0f }  // 左下
 		};
 		constexpr Uint16 spriteIndices[] = {
 			0,1,2,
@@ -56,6 +63,11 @@ namespace fairy {
 		};
 
 	};
+
+		Renderer::Renderer(const WorldSystem& worlds) : worlds_(worlds) {
+
+	}
+
 	Renderer::~Renderer() {
 		if (device_) {
 			if (spriteGeometry_.vertexBuffer) {
@@ -97,6 +109,7 @@ namespace fairy {
 		
 		return true;
 	}
+
 	bool Renderer::createDevice(SDL_Window* window) {
 		if (!window) {
 			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "渲染器创建失败:窗口指针为空!");
@@ -139,7 +152,7 @@ namespace fairy {
 	bool Renderer::createSpritePipeline() {
 		SDL_GPUGraphicsPipelineCreateInfo pipelineInfo{};
 		//Shader
-		SDL_GPUShader* vs = createShader(device_, triangleVS, "VSMain", SDL_GPU_SHADERSTAGE_VERTEX);
+		SDL_GPUShader* vs = createShader(device_, triangleVS, "VSMain", SDL_GPU_SHADERSTAGE_VERTEX,0,1);
 		if (!vs) {
 			return false;
 		}
@@ -312,7 +325,16 @@ namespace fairy {
 		SDL_SubmitGPUCommandBuffer(commandBuffer_);
 	}
 
-	void Renderer::drawSprite(const Texture& texture) {
+	void Renderer::drawSprite(
+		const Sprite& sprite, 
+		float x, 
+		float y,
+		float rot ,
+		float scaleX,
+		float scaleY
+	) 
+	{
+		const auto& texture = sprite.texture();
 		auto* handle = texture.handle();
 		if (!handle) {
 			return;
@@ -340,6 +362,39 @@ namespace fairy {
 		};
 
 		SDL_BindGPUFragmentSamplers(renderPass_, 0, &texBinding, 1);
+
+		// convert coordinate
+
+		const World& world = worlds_.CurrentWorld();
+
+		const float centerX = world.originalX + x;
+		const float centerY = world.originalY + y;
+
+		const float rad = rot * std::numbers::pi_v<float> / 180.0f;
+
+		const auto& rect = sprite.rect();
+		const float texW = static_cast<float>(texture.width());
+		const float texH = static_cast<float>(texture.height());
+
+		const float spriteParams[12] = {
+			2.0f * centerX /canvasWidth - 1.0f,
+			2.0f * centerY / canvasHeight -1.0f,
+			rect.w *scaleX ,
+			rect.h *scaleY ,
+
+			std::cos(rad),
+			std::sin(rad),
+			2.0f / canvasWidth, 
+			2.0f / canvasHeight,
+
+			rect.x / texW ,
+			rect.y / texH ,
+			rect.w / texW ,
+			rect.h / texH ,
+			
+		};
+
+		SDL_PushGPUVertexUniformData(commandBuffer_, 0, spriteParams, sizeof(spriteParams));
 
 		SDL_DrawGPUIndexedPrimitives(renderPass_, spriteGeometry_.indexCount, 1, 0, 0, 0);
 	}
