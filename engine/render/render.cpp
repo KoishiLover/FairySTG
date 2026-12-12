@@ -1,9 +1,9 @@
-#include"../world/worldSystem.h"
+#include "../core/world/world_system.h"
 #include"render.h"
 #include"../resource/texture/texture.h"
 #include"../resource/texture/sprite.h"
-#include"shader/triangleVS.h"
-#include"shader/trianglePS.h"
+#include "sprite_vs.h"
+#include "sprite_ps.h"
 #include<SDL3/SDL_gpu.h>
 #include<SDL3/SDL_log.h>
 #include<SDL3/SDL_surface.h>
@@ -15,8 +15,10 @@
 #include<span>
 #include<cmath>
 #include<numbers>
+#include<algorithm>
 namespace fairy {
 	namespace {
+
 		SDL_GPUShader* createShader(
 			SDL_GPUDevice* device,
 			std::span<const Uint8>code,
@@ -42,14 +44,96 @@ namespace fairy {
 			return shader;
 		}
 
+		constexpr SDL_GPUColorTargetBlendState makeBlendState(BlendMode mode) noexcept {
+			SDL_GPUColorTargetBlendState state{};
+			
+			state.enable_blend = true;
+			
+			//rgb 混合
+			state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+			state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+			state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+
+			//alpha混合
+			state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+			state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+			state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+
+			switch (mode) {
+			case BlendMode::Alpha :
+				break;
+			case BlendMode::Add:
+				state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+				break;
+			case BlendMode::Sub:
+				state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+				state.color_blend_op = SDL_GPU_BLENDOP_REVERSE_SUBTRACT;
+				break;
+			case BlendMode::Mul:
+				state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_DST_COLOR;
+				state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+				break;
+			}
+
+			return state;
+		}
+
 		struct Vertex {
 			float x, y;
 			float r, g, b;
 			float u, v;
 		};
 
-		constexpr float canvasWidth = 960.0f;
-		constexpr float canvasHeight = 540.0f;
+		constexpr SDL_GPUVertexBufferDescription spriteVertexLayout{
+			.slot = 0,
+			.pitch = sizeof(Vertex),
+			.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX
+		};
+
+		constexpr SDL_GPUVertexAttribute spriteAttributes[] = {
+			{
+				.location = 0,
+				.buffer_slot = spriteVertexLayout.slot,
+				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+				.offset = offsetof(Vertex, x)
+			},
+			{
+				.location = 1,
+				.buffer_slot = spriteVertexLayout.slot,
+				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+				.offset = offsetof(Vertex, r)
+			},
+			{
+				.location = 2,
+				.buffer_slot = spriteVertexLayout.slot,
+				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+				.offset = offsetof(Vertex, u)
+			}
+		};
+
+		constexpr SDL_GPUVertexInputState spriteVertexInputState{
+			.vertex_buffer_descriptions = &spriteVertexLayout,
+			.num_vertex_buffers = 1,
+			.vertex_attributes = spriteAttributes,
+			.num_vertex_attributes = static_cast<Uint32>(std::size(spriteAttributes))
+		};
+
+		SDL_GPUViewport calculateViewport(Uint32 pw, Uint32 ph, float cw, float ch) noexcept {
+			float scaleX = pw / cw;
+			float scaleY = ph / ch;
+			float scale = std::min(scaleX, scaleY);
+			float w = cw * scale;
+			float h = ch * scale;
+			SDL_GPUViewport viewport = {
+				.x = (pw - w) * 0.5f,
+				.y = (ph - h) * 0.5f,
+				.w = w,
+				.h = h,
+				.min_depth = 0.0f,
+				.max_depth = 1.0f
+			};
+			return viewport;
+		}
 
 		constexpr Vertex spriteVertices[] = {
 			{ -0.5f,  0.5f, 1.0f,  0.73f, 0.0f, 0.0f, 0.0f }, // 左上
@@ -76,8 +160,11 @@ namespace fairy {
 			if (spriteGeometry_.indexBuffer) {
 				SDL_ReleaseGPUBuffer(device_, spriteGeometry_.indexBuffer);
 			}
-			if (pipeline_) {
-				SDL_ReleaseGPUGraphicsPipeline(device_, pipeline_);
+			
+			for (auto pipeline : spritePipelines_) {
+				if (pipeline) {
+					SDL_ReleaseGPUGraphicsPipeline(device_, pipeline);
+				}
 			}
 
 			if (sampler_) {
@@ -92,6 +179,10 @@ namespace fairy {
 		SDL_Log("开始创建渲染器");
 
 		if (!createDevice(window)) {
+			return false;
+		}
+
+		if (!setVSync(vsync_)) {
 			return false;
 		}
 
@@ -152,11 +243,11 @@ namespace fairy {
 	bool Renderer::createSpritePipeline() {
 		SDL_GPUGraphicsPipelineCreateInfo pipelineInfo{};
 		//Shader
-		SDL_GPUShader* vs = createShader(device_, triangleVS, "VSMain", SDL_GPU_SHADERSTAGE_VERTEX,0,1);
+		SDL_GPUShader* vs = createShader(device_, spriteVS, "VSMain", SDL_GPU_SHADERSTAGE_VERTEX, 0, 1);
 		if (!vs) {
 			return false;
 		}
-		SDL_GPUShader* ps = createShader(device_, trianglePS, "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
+		SDL_GPUShader* ps = createShader(device_, spritePS, "PSMain", SDL_GPU_SHADERSTAGE_FRAGMENT, 1,	1);
 		if (!ps) {
 			SDL_ReleaseGPUShader(device_,vs);
 			return false;
@@ -168,50 +259,31 @@ namespace fairy {
 		pipelineInfo.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
 
 		//顶点输入
-		constexpr SDL_GPUVertexBufferDescription layout{
-			.slot = 0,
-			.pitch = sizeof(Vertex),
-			.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX
-		};
-		constexpr SDL_GPUVertexAttribute attributes[] = {
-			{	//Position
-				.location = 0,
-				.buffer_slot = layout.slot,
-				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
-				.offset = offsetof(Vertex,x)
-			},
-			{	//Color
-				.location = 1,
-				.buffer_slot = layout.slot,
-				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
-				.offset = offsetof(Vertex,r),
-			},
-			{	//UV
-				.location = 2,
-				.buffer_slot = layout.slot,
-				.format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
-				.offset = offsetof(Vertex,u)
-			}
-		};
-		pipelineInfo.vertex_input_state.vertex_buffer_descriptions = &layout;
-		pipelineInfo.vertex_input_state.num_vertex_buffers = 1;
-		pipelineInfo.vertex_input_state.vertex_attributes = attributes;
-		pipelineInfo.vertex_input_state.num_vertex_attributes = static_cast<Uint32>(std::size(attributes));
+		pipelineInfo.vertex_input_state = spriteVertexInputState;
 		
 		//渲染目标
-		const SDL_GPUColorTargetDescription colorTarget{.format= SDL_GetGPUSwapchainTextureFormat(device_,window_)};
+		SDL_GPUColorTargetDescription colorTarget{
+			.format = SDL_GetGPUSwapchainTextureFormat(device_,window_),
+		};
 		pipelineInfo.target_info.color_target_descriptions = &colorTarget;
 		pipelineInfo.target_info.num_color_targets = 1;
 
-		pipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &pipelineInfo);
-		if (!pipeline_) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建精灵渲染管线时失败:%s", SDL_GetError());
+		bool success = true;
+		for (std::size_t i = 0; i < spritePipelines_.size(); ++i) {
+			colorTarget.blend_state = makeBlendState(static_cast<BlendMode>(i));
+			spritePipelines_[i] = SDL_CreateGPUGraphicsPipeline(device_, &pipelineInfo);
+
+			if (!spritePipelines_[i]) {
+				SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建渲染管线时失败,模式 %zu , :%s", i,SDL_GetError());
+				success = false;
+				break;
+			}
 		}
 
 		SDL_ReleaseGPUShader(device_, vs);
 		SDL_ReleaseGPUShader(device_, ps);
 
-		return pipeline_ != nullptr;
+		return success;
 	}
 
 	bool Renderer::createGeometry() {
@@ -305,24 +377,59 @@ namespace fairy {
 	bool Renderer::beginRender() {
 		commandBuffer_ = SDL_AcquireGPUCommandBuffer(device_);
 		if (!commandBuffer_) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "获取命令缓冲区失败：%s", SDL_GetError());
 			return false;
 		}
-		SDL_GPUTexture* tex = NULL; 
-		if (!SDL_WaitAndAcquireGPUSwapchainTexture(commandBuffer_, window_, &tex, NULL, NULL)) {
+
+		SDL_GPUTexture* tex = nullptr;
+		Uint32 pixelWidth = 0;
+		Uint32 pixelHeight = 0;
+		const bool acquired = SDL_WaitAndAcquireGPUSwapchainTexture(
+			commandBuffer_, window_, &tex, &pixelWidth, &pixelHeight
+		);
+		if (!acquired || !tex) {
+			// 窗口最小化时可能暂时没有可用纹理。
+			if (!acquired) {
+				SDL_LogError(SDL_LOG_CATEGORY_GPU, "获取交换链纹理失败：%s", SDL_GetError());
+			}
+			if (!SDL_CancelGPUCommandBuffer(commandBuffer_)) {
+				SDL_LogError(SDL_LOG_CATEGORY_GPU, "取消命令缓冲区失败：%s", SDL_GetError());
+			}
+			commandBuffer_ = nullptr;
 			return false;
 		}
+
 		SDL_GPUColorTargetInfo target{};
-		target.load_op = SDL_GPU_LOADOP_CLEAR; 
-		target.clear_color = { 0.0f ,0.0f ,0.0f ,1.0f };
+		target.load_op = SDL_GPU_LOADOP_CLEAR;
+		target.clear_color = { clearColor_.r/255.0f ,clearColor_.g/255.0f ,clearColor_.b/255.0f ,clearColor_.a/255.0f };
 		target.texture = tex;
 		target.store_op = SDL_GPU_STOREOP_STORE;
-		renderPass_ = SDL_BeginGPURenderPass(commandBuffer_, &target, 1, NULL);
+		renderPass_ = SDL_BeginGPURenderPass(commandBuffer_, &target, 1, nullptr);
+		if (!renderPass_) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "开始渲染通道失败：%s", SDL_GetError());
+			// 已获取交换链纹理，即使没有绘制也必须提交命令缓冲区。
+			endRender();
+			return false;
+		}
+
+		const auto viewport = calculateViewport(pixelWidth, pixelHeight, canvasWidth_, canvasHeight_);
+		SDL_SetGPUViewport(renderPass_, &viewport);
+
 		return true;
 	}
 	
 	void Renderer::endRender() {
-		SDL_EndGPURenderPass(renderPass_); 
-		SDL_SubmitGPUCommandBuffer(commandBuffer_);
+		if (!commandBuffer_) {
+			return;
+		}
+		if (renderPass_) {
+			SDL_EndGPURenderPass(renderPass_);
+			renderPass_ = nullptr;
+		}
+		if (!SDL_SubmitGPUCommandBuffer(commandBuffer_)) {
+			SDL_LogError(SDL_LOG_CATEGORY_GPU, "提交命令缓冲区失败：%s", SDL_GetError());
+		}
+		commandBuffer_ = nullptr;
 	}
 
 	void Renderer::drawSprite(
@@ -340,7 +447,14 @@ namespace fairy {
 			return;
 		}
 
-		SDL_BindGPUGraphicsPipeline(renderPass_, pipeline_);
+		const auto& state = sprite.getState();
+		const auto index = static_cast<std::size_t>(state.blendMode);
+		
+		if (index >= spritePipelines_.size() || !spritePipelines_[index]) {
+			return;
+		}
+
+		SDL_BindGPUGraphicsPipeline(renderPass_, spritePipelines_[index]);
 
 		const SDL_GPUBufferBinding vertexBinding{
 			.buffer = spriteGeometry_.vertexBuffer,
@@ -377,15 +491,15 @@ namespace fairy {
 		const float texH = static_cast<float>(texture.height());
 
 		const float spriteParams[12] = {
-			2.0f * centerX /canvasWidth - 1.0f,
-			2.0f * centerY / canvasHeight -1.0f,
+			2.0f * centerX /canvasWidth_ - 1.0f,
+			2.0f * centerY / canvasHeight_ -1.0f,
 			rect.w *scaleX ,
 			rect.h *scaleY ,
 
 			std::cos(rad),
 			std::sin(rad),
-			2.0f / canvasWidth, 
-			2.0f / canvasHeight,
+			2.0f / canvasWidth_, 
+			2.0f / canvasHeight_,
 
 			rect.x / texW ,
 			rect.y / texH ,
@@ -396,7 +510,55 @@ namespace fairy {
 
 		SDL_PushGPUVertexUniformData(commandBuffer_, 0, spriteParams, sizeof(spriteParams));
 
+		const auto& color = state.color;
+		const float tintColor[4] = {
+			color.r / 255.0f,
+			color.g / 255.0f,
+			color.b / 255.0f,
+			color.a / 255.0f
+		};
+		SDL_PushGPUFragmentUniformData(commandBuffer_, 0, tintColor, sizeof(tintColor));
+
 		SDL_DrawGPUIndexedPrimitives(renderPass_, spriteGeometry_.indexCount, 1, 0, 0, 0);
 	}
 	
+	bool Renderer::setResolution(int width , int height) {
+		if (width <= 0 || height <= 0) {
+			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "调用函数 SetResolution 时出错:分辨率宽高必须为大于的整数");
+			return false;
+		}
+		canvasWidth_ = static_cast<float>(width);
+		canvasHeight_ = static_cast<float>(height);
+		return true;
+	}
+
+	void Renderer::setClearColor(Color color) noexcept{
+		clearColor_ = color;
+	}
+
+	bool Renderer::setVSync(bool vsync) {
+		if (!device_) {
+			vsync_ = vsync;
+			return true;
+		}
+
+		if (commandBuffer_) {
+			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "请在两帧之间切换垂直同步");
+			return false;
+		}
+
+		const auto mode = vsync ? SDL_GPU_PRESENTMODE_VSYNC : SDL_GPU_PRESENTMODE_IMMEDIATE;
+		if (!SDL_WindowSupportsGPUPresentMode(device_, window_, mode)) {
+			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "当前窗口不支持%s模式", vsync ? "垂直同步" : "立即呈现");
+			return false;
+		}
+
+		if (!SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode)) {
+			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "设置垂直同步失败：%s", SDL_GetError());
+			return false;
+		}
+
+		vsync_ = vsync;
+		return true;
+	}
 }

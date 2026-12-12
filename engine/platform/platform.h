@@ -8,15 +8,35 @@ namespace fairy {
 	class Platform {
 	public:
 		Platform();
+
 		~Platform();
+
 		bool init();
+
 		bool handleEvents();
+
+		bool setTitle(const std::string& title);
+
+		bool setWindowed(bool windowed);
+
+		bool setWindowSize(const int width ,const int height);
+
+		bool setResizable(bool resizable);
+
 		inline SDL_Window* getWindow() { return window_; }
+
 	private:
 		SDL_Window* window_;
+		
 		int width_;
+		
 		int height_;
+		
 		std::string title_;
+
+		bool windowed_ = true;
+
+		bool resizable_ = false;
 	};
 }
 

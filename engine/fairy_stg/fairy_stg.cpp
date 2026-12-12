@@ -1,4 +1,4 @@
-#include"FairySTG.h"
+#include "fairy_stg.h"
 
 namespace fairy {
 	bool FairySTG::init() {
@@ -29,7 +29,9 @@ namespace fairy {
 			return false;
 		}
 
-		worldSystem_.AddWorld(0, { 480.0f,270.0f });
+		resources_.setSpriteState("hater.full", BlendMode::Add, Color{ 127,255,0,0 });
+
+		worldSystem_.AddWorld(0, { renderer_.canvasWidth() *0.5f, renderer_.canvasHeight() *0.5f});
 
 		return true;
 	}
@@ -50,8 +52,20 @@ namespace fairy {
 			//TODO 未来做性能分析处理
 
 			worldSystem_.SetWorld(0);
+
+			const Color color{ 127.5f, 255, 255, 255 };
+
+			// 左侧，普通透明混合
+			resources_.setSpriteState("hater.full", BlendMode::Alpha, color);
+
 			renderer_.drawSprite(*fullSprite_, -200.0f, 0.0f);
-			renderer_.drawSprite(*rightHalfSprite_, 200.0f, 0.0f);
+			renderer_.drawSprite(*fullSprite_, -200.0f, 0.0f);
+
+			// 右侧，加法混合
+			resources_.setSpriteState("hater.full", BlendMode::Add, color);
+
+			renderer_.drawSprite(*fullSprite_, 200.0f, 0.0f);
+			renderer_.drawSprite(*fullSprite_, 200.0f, 0.0f);
 
 			renderer_.endRender();
 			//TODO 未来做性能分析处理

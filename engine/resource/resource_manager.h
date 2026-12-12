@@ -19,6 +19,8 @@ namespace fairy {
 
 		Sprite* findSprite(const std::string& name);
 
+		void setSpriteState(const std::string& name, BlendMode mode = BlendMode::Alpha, Color color = {}) noexcept;
+
 	private:
 		std::unordered_map<std::string, Texture> textures_;
 		

@@ -1,0 +1,77 @@
+#ifndef FAIRY_STG_H
+#define FAIRY_STG_H
+#include "../platform/platform.h"
+#include "../render/render.h"
+#include "../resource/resource_manager.h"
+#include "../core/world/world_system.h"
+
+namespace fairy {
+	class FairySTG {
+	public:
+		FairySTG() = default;
+		~FairySTG() = default;
+		int run(); 
+		bool init();
+	private:
+		Platform platform_;
+
+		WorldSystem worldSystem_;
+
+		Renderer renderer_{worldSystem_};
+
+		ResourceManager resources_;
+		const Sprite* fullSprite_ = nullptr;
+		const Sprite* rightHalfSprite_ = nullptr;
+
+		bool running_ = true;
+
+		void RenderFrame();
+
+		//void UpdateFrame();
+
+	//对外接口
+	public:
+		
+		
+		//@brief 设置窗口标题
+		//@param title  窗口标题
+		void SetTitle(const std::string& title);
+
+		//@brief 设置窗口大小
+		//@param w 窗口的宽度,必须为大于0的整数
+		//@param h 窗口的高度,必须为大于0的整数
+		void SetWindowSize(int w, int h);
+
+		//@brief 设置显示模式是否为窗口化
+		//@param windowed 是否为窗口模式
+		void SetWindowed(bool windowed);
+
+		//@brief 设置窗口是否可以改变大小
+		//@param resizable 是否可以改变大小
+		void SetResizable(bool resizable);
+
+		/*
+		@brief 设置窗口的逻辑分辨率
+		@param w 逻辑分辨率的宽,大于0的整数
+		@param h 逻辑分辨率的高,大于0的整数
+		@warning 不可以在渲染时调用此函数
+		*/
+		void SetResolution(int w, int h);
+
+		/*
+		* @brief 设置清屏颜色 
+		* @param color 清屏颜色
+		* @note Color的ARGB分量范围[0,255]
+		*/
+		void SetClearColor(Color color);
+
+		/**
+		 * @brief 设置垂直同步，默认关闭。
+		 * @param enabled 是否开启垂直同步。
+		 * @note 在初始化前或两帧之间调用。
+		 */
+		void SetVSync(bool enabled);
+	};
+}
+
+#endif

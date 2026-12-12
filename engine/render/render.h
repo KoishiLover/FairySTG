@@ -3,6 +3,9 @@
 #define RENDER_H
 
 #include <cstdint>
+#include<array>
+#include<cstddef>
+#include"../core/color/color.h"
 
 struct SDL_Window;
 struct SDL_GPUDevice;
@@ -31,8 +34,18 @@ namespace fairy {
 
 		SDL_GPUDevice* device() const noexcept { return device_; }
 
-		//@desc 绘制纹理
 		void drawSprite(const Sprite& sprite, float x, float y, float rot =0.0f, float scaleX = 1.0f, float scaleY = 1.0f);
+
+		bool setResolution(int width, int height);
+
+		bool setVSync(bool vsync);
+
+		void setClearColor(Color color)noexcept;
+
+		float canvasWidth()const noexcept { return canvasWidth_; }
+
+		float canvasHeight() const noexcept { return canvasHeight_; }
+
 
 	private:
 		struct GeometryBuffer {
@@ -49,7 +62,7 @@ namespace fairy {
 
 		SDL_GPURenderPass* renderPass_ = nullptr;
 
-		SDL_GPUGraphicsPipeline* pipeline_ = nullptr;
+		std::array<SDL_GPUGraphicsPipeline*, static_cast<std::size_t>(BlendMode::Count)> spritePipelines_{};
 
 		GeometryBuffer spriteGeometry_;
 
@@ -57,16 +70,24 @@ namespace fairy {
 
 		const WorldSystem& worlds_;
 
-		//@desc 创建GPU设备
+		Color clearColor_{ 255,0,0,0 };
+
+		float canvasWidth_ = 960.0f;
+
+		float canvasHeight_ = 540.0f;
+
+		bool vsync_ = false;
+
+		//@brief 创建GPU设备
 		bool createDevice(SDL_Window* window);
 
-		//@desc 创建采样器
+		//@brief 创建采样器
 		bool createSampler();
 
-		//@desc 创建Sprite用渲染管线
+		//@brief 创建Sprite用渲染管线
 		bool createSpritePipeline();
 
-		//@desc 
+		//@brief 
 		bool createGeometry();
 		
 	};
