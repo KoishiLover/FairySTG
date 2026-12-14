@@ -34,3 +34,11 @@
 @version FairySTG v0.1.0
 @desc    封装了精灵类并和纹理类一起转移至resource\texture\
 		 初步封装了ResourceManager
+
+2026//12.14
+@version FairySTG v0.1.0
+@desc    将FairySTG改为单例，调整了引擎初始化流程
+		 封装了固定容量对象池ObjectPool和侵入式双向链表IntrusiveList
+		 实现了GameObjectManager，支持对象创建、击杀、复活和帧末回收
+		 按创建顺序分阶段执行更新回调、运动更新、后期更新和帧末处理
+		 对象生命周期和批量更新通过了Debug和Release独立测试，暂未接入引擎主循环

@@ -2,6 +2,12 @@
 
 namespace fairy {
 	bool FairySTG::init() {
+
+		if (initialized_) {
+			return false;
+		}
+		
+
 		if (!platform_.init()) {
 			return false;
 		}
@@ -33,17 +39,31 @@ namespace fairy {
 
 		worldSystem_.AddWorld(0, { renderer_.canvasWidth() *0.5f, renderer_.canvasHeight() *0.5f});
 
+		initialized_ = true;
+
 		return true;
 	}
 
 	int FairySTG::run() {
-		if (!init()) {
+
+		if (!initialized_) {
 			return -1;
 		}
+
+		timeSystem_.reset();
+
 		while (running_) {
+			timeSystem_.tick();
+
 			running_ = platform_.handleEvents();
+
+			if (!running_) break;
+
+			UpdateFrame();
+
 			RenderFrame();
 		}
+
 		return 0;
 	}
 
@@ -70,5 +90,8 @@ namespace fairy {
 			renderer_.endRender();
 			//TODO 未来做性能分析处理
 		}
+	}
+	void FairySTG::UpdateFrame() {
+
 	}
 }

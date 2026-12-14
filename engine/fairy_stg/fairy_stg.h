@@ -4,13 +4,11 @@
 #include "../render/render.h"
 #include "../resource/resource_manager.h"
 #include "../core/world/world_system.h"
-
+#include "../core/time_system/time_system.h"
 namespace fairy {
 	class FairySTG {
 	public:
-		FairySTG() = default;
-		~FairySTG() = default;
-		int run(); 
+		int run();
 		bool init();
 	private:
 		Platform platform_;
@@ -25,9 +23,11 @@ namespace fairy {
 
 		bool running_ = true;
 
+		TimeSystem timeSystem_;
+
 		void RenderFrame();
 
-		//void UpdateFrame();
+		void UpdateFrame();
 
 	//对外接口
 	public:
@@ -71,6 +71,30 @@ namespace fairy {
 		 * @note 在初始化前或两帧之间调用。
 		 */
 		void SetVSync(bool enabled);
+
+		/// @brief 设置主循环帧率上限，默认 60，传入 0 取消限帧。
+		void SetFPS(int targetFps);
+
+		/// @brief 返回实测主循环帧率，完成首次统计前返回 0。
+		double GetFPS() const noexcept;
+
+	public:
+		static FairySTG& instance() {
+			static FairySTG instance;
+			return instance;
+		}
+
+		FairySTG(const FairySTG&) = delete;
+		FairySTG& operator= (const FairySTG&) = delete;
+
+		FairySTG(FairySTG&&) = delete;
+		FairySTG& operator= (FairySTG&&) = delete;
+	private:
+
+		bool initialized_ = false;
+
+		FairySTG() = default;
+		~FairySTG() = default;
 	};
 }
 

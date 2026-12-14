@@ -29,4 +29,12 @@ namespace fairy {
 	void FairySTG::SetVSync(bool enabled) {
 		renderer_.setVSync(enabled);
 	}
+
+	void FairySTG::SetFPS(int targetFps) {
+		timeSystem_.setFps(targetFps);
+	}
+
+	double FairySTG::GetFPS() const noexcept {
+		return timeSystem_.fps();
+	}
 }
