@@ -6,29 +6,45 @@
 
 namespace fairy {
 
-	/// @brief 对象池句柄，用槽位索引和版本号标识一次分配。
-	/// @tparam T 对象类型，用于在编译期区分不同类型的句柄。
-	/// @note 句柄只应交给分配它的池使用，同类型的不同池可能产生相同的句柄。
+	/// 高 48 位为池内递增的 UID，低 16 位为槽位索引。UID 0 保留给无效句柄。
+	/// 句柄只在分配它的对象池内有效，同类型的不同池可能生成相同的值。
 	template<typename T>
 	struct ObjectID {
-		std::uint32_t index = 0;      ///< 槽位索引，从 0 开始。
-		std::uint32_t generation = 0; ///< 槽位版本号，0 表示无效句柄。
+		static constexpr unsigned INDEX_BITS = 16;
+
+		static constexpr std::uint64_t INDEX_MASK = (1ULL << INDEX_BITS) - 1;
+
+		static constexpr std::uint64_t MAX_UID = UINT64_MAX >> INDEX_BITS;
+
+		std::uint64_t value = 0;
+
+		[[nodiscard]] static constexpr ObjectID make(std::size_t index, std::uint64_t uid) noexcept {
+			if (index > INDEX_MASK || uid == 0 || uid > MAX_UID) {
+				return {};
+			}
+
+			return { (uid << INDEX_BITS) | index };
+		}
+
+		[[nodiscard]] constexpr std::uint16_t index() const noexcept {
+			return static_cast<std::uint16_t>(value & INDEX_MASK);
+		}
+
+		[[nodiscard]] constexpr std::uint64_t uid() const noexcept {
+			return value >> INDEX_BITS;
+		}
 
 		bool operator==(const ObjectID&) const = default;
 	};
 
-	/// @brief 固定容量对象池，通过空闲索引栈在 O(1) 时间内分配和回收槽位。
-	/// @tparam T 可默认构造的对象类型。建池时一次性构造全部对象。
-	/// @tparam N 槽位总数，须在 1 到 UINT32_MAX 之间。
-	/// @note 对象随池一起销毁。调用方负责在回收前清理资源，复用时重置对象状态。
+	/// 固定容量对象池，最多容纳 65536 个槽位。复用槽位时由调用方重置对象数据。
 	template<typename T, std::size_t N>
 	class ObjectPool {
 		static_assert(N > 0);
-		static_assert(N <= UINT32_MAX);
+		static_assert(N <= ObjectID<T>::INDEX_MASK + 1);
 
 	public:
 		ObjectPool() {
-			generations_.fill(1);
 			clear();
 		}
 
@@ -59,36 +75,34 @@ namespace fairy {
 		}
 
 		/// @brief 从空闲索引栈中取出一个槽位，保留其中已有的对象数据。
-		/// @param[out] out 成功时写入新句柄，池满时写入无效句柄。
-		/// @return 分配成功时返回 true，池满时返回 false。
+		/// @param[out] out 成功时写入新句柄，失败时写入无效句柄。
+		/// @return 池满或 UID 已耗尽时返回 false，不复用之前的 UID。
 		[[nodiscard]] bool alloc(ObjectID<T>& out) noexcept {
-			if (full()) {
+			if (full() || nextUID_ > ObjectID<T>::MAX_UID) {
 				out = {};
 				return false;
 			}
 
 			const auto i = free_[--freeCount_];
-			used_[i] = true;
-			out = { i, generations_[i] };
+			out = ObjectID<T>::make(i, nextUID_++);
+			ids_[i] = out;
 			return true;
 		}
 
-		/// @brief 检查索引是否在范围内、槽位是否已分配以及版本号是否匹配。
+		/// @brief 仅当句柄与槽位当前的非空句柄一致时有效。
 		[[nodiscard]] bool isValid(ObjectID<T> id) const noexcept {
-			return id.index < N
-				&& used_[id.index]
-				&& generations_[id.index] == id.generation;
+			return id.value != 0 && id.index() < N && ids_[id.index()] == id;
 		}
 
 		/// @brief 获取可写对象，句柄无效时返回 nullptr。
 		/// @warning 槽位回收后请丢弃旧指针。跨帧引用应保存句柄并重新调用 get()。
 		[[nodiscard]] T* get(ObjectID<T> id) noexcept {
-			return isValid(id) ? &objects_[id.index] : nullptr;
+			return isValid(id) ? &objects_[id.index()] : nullptr;
 		}
 
 		/// @brief 获取只读对象，句柄无效时返回 nullptr。
 		[[nodiscard]] const T* get(ObjectID<T> id) const noexcept {
-			return isValid(id) ? &objects_[id.index] : nullptr;
+			return isValid(id) ? &objects_[id.index()] : nullptr;
 		}
 
 		/// @brief 回收槽位并使旧句柄失效。下次分配会优先复用该槽位。
@@ -98,41 +112,30 @@ namespace fairy {
 				return false;
 			}
 
-			invalidate(id.index);
-			free_[freeCount_++] = id.index;
+			ids_[id.index()] = {};
+			free_[freeCount_++] = id.index();
 			return true;
 		}
 
 		/// @brief 在 O(N) 时间内回收全部槽位，使所有已分配的句柄失效。
-		/// @note 保留各槽位的版本历史，避免清空后重新分配出相同的句柄。
+		/// @note 保留 nextUID_，避免清空后重新分配出相同的句柄。
 		void clear() noexcept {
+			ids_.fill({});
 			for (std::size_t i = 0; i < N; ++i) {
-				if (used_[i]) {
-					invalidate(i);
-				}
-
 				// 倒序入栈，使清空后的分配顺序从索引 0 开始。
-				free_[i] = static_cast<std::uint32_t>(N - 1 - i);
+				free_[i] = static_cast<std::uint16_t>(N - 1 - i);
 			}
 			freeCount_ = N;
 		}
 
 	private:
-		// free_[0, freeCount_) 是栈的有效区间，最后一项是栈顶。
+		// 索引最大为 65535，空闲槽位的数量可达 65536。
 		std::size_t freeCount_ = N;
-		std::array<std::uint32_t, N> free_{};
+		std::uint64_t nextUID_ = 1;
+		std::array<std::uint16_t, N> free_{};
 
-		// 以下三个数组使用相同的槽位索引。
-		std::array<bool, N> used_{};
-		std::array<std::uint32_t, N> generations_{};
+		// 空闲槽位的句柄为零，对象存储在整个池的生命周期内保持稳定。
+		std::array<ObjectID<T>, N> ids_{};
 		std::array<T, N> objects_{};
-
-		// 调用方已确认槽位在用。版本号回绕时跳过保留值 0。
-		void invalidate(std::size_t i) noexcept {
-			used_[i] = false;
-			if (++generations_[i] == 0) {
-				generations_[i] = 1;
-			}
-		}
 	};
 }

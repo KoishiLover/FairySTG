@@ -22,8 +22,8 @@ namespace fairy {
 
 		ObjectStatus status = ObjectStatus::Free;
 
-		GameObject* update_next = nullptr;
-		GameObject* update_prev = nullptr;
+		GameObject* update_next = nullptr;     
+		GameObject* update_prev = nullptr;     
 
 		GameObject* group_next = nullptr;
 		GameObject* group_prev = nullptr;
@@ -53,7 +53,7 @@ namespace fairy {
 
 		double layer = 0.0;
 
-		int group = 0;
+		int group = 0;                    //[private]
 
 		//矩形碰撞盒参数
 		double a = 0.0;
@@ -86,6 +86,8 @@ namespace fairy {
 		void dispatchOnKill();
 
 		void dispatchOnDelete();
+
+		void dispatchOnRender();
 	};
 
 }
