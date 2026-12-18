@@ -15,7 +15,29 @@ namespace fairy {
 		obj->reset();
 		obj->id = id;
 		obj->objectClass = objClass;
-		obj->status = ObjectStatus::Active;
+
+		// 先占好更新顺序，确保 onInit 中新建的子对象排在当前对象之后。
+		updateList_.append(*obj);
+
+		auto rollback = [&]() noexcept {
+			updateList_.remove(*obj);
+			[[maybe_unused]] const bool freed = pool_.free(id);
+			assert(freed);
+		};
+
+		// 初始化期间保持 Free，回调可以直接设置 group 和 layer。
+		try {
+			obj->dispatchOnInit();
+		}
+		catch (...) {
+			rollback();
+			throw;
+		}
+
+		if (obj->group < 0 || obj->group >= MAX_OBJECTGROUPS || !std::isfinite(obj->layer)) {
+			rollback();
+			return {};
+		}
 
 		bool inserted = false;
 
@@ -23,18 +45,16 @@ namespace fairy {
 			inserted = renderList_.insert(obj).second;
 		}
 		catch (const std::bad_alloc&) {
-
+			// 与插入失败共用下方的回滚逻辑。
 		}
 
 		if (!inserted) {
-			obj->status = ObjectStatus::Free;
-			[[maybe_unused]] const bool freed = pool_.free(id);
-			assert(freed);
+			rollback();
 			return {};
 		}
 
-		updateList_.append(*obj);
 		groupLists_[obj->group].append(*obj);
+		obj->status = ObjectStatus::Active;
 
 		return id;
 	}
@@ -118,6 +138,36 @@ namespace fairy {
 		}
 	}
 
+	bool GameObjectManager::setBound(double left, double right, double bottom, double top) noexcept {
+		if (!std::isfinite(left) || !std::isfinite(right) ||
+			!std::isfinite(bottom) || !std::isfinite(top) ||
+			left >= right || bottom >= top) {
+			return false;
+		}
+
+		bounds_ = Bounds{ left, right, bottom, top };
+		return true;
+	}
+
+	void GameObjectManager::boundCheck() {
+		if (!bounds_) {
+			return;
+		}
+
+		// onDelete 中修改的边界和新创建的对象从下一轮检查起生效。
+		const auto bounds = *bounds_;
+		const auto* last = updateList_.last();
+		for (auto* obj = updateList_.first(); obj; obj = obj->update_next) {
+			if (obj->bound && obj->status != ObjectStatus::Delete && !bounds.contains(obj->x, obj->y)) {
+				del(obj->id);
+			}
+
+			if (obj == last) {
+				break;
+			}
+		}
+	}
+
 	GameObject* GameObjectManager::freeObject(GameObject& obj) noexcept {
 		[[maybe_unused]] const auto removed = renderList_.erase(&obj);
 		assert(removed == 1);
@@ -131,6 +181,13 @@ namespace fairy {
 		assert(success);
 
 		return next;
+	}
+
+	void GameObjectManager::clear() noexcept {
+		auto* obj = updateList_.first();
+		while (obj) {
+			obj = freeObject(*obj);
+		}
 	}
 
 	void GameObjectManager::updateLast() {
@@ -157,6 +214,11 @@ namespace fairy {
 			return false;
 		}
 
+		if (obj->status == ObjectStatus::Free) {
+			obj->group = group;
+			return true;
+		}
+
 		if (obj->group == group) {
 			return true;
 		}
@@ -173,6 +235,11 @@ namespace fairy {
 
 		if (!obj || obj->status == ObjectStatus::Delete || !std::isfinite(layer)) {
 			return false;
+		}
+
+		if (obj->status == ObjectStatus::Free) {
+			obj->layer = layer;
+			return true;
 		}
 
 		if (layer == obj->layer) {

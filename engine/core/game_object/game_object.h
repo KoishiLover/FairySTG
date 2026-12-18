@@ -88,6 +88,8 @@ namespace fairy {
 		void dispatchOnDelete();
 
 		void dispatchOnRender();
+
+		void dispatchOnInit();
 	};
 
 }
