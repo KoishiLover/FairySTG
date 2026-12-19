@@ -3,7 +3,7 @@
 	"fairy_stg/fairy_main.cpp"
 	"fairy_stg/fairy_stg.h"
 	"fairy_stg/fairy_stg.cpp"
-	"platform/platform.cpp" "render/render.h" "render/render.cpp" "resource/texture/texture.h" "resource/texture/texture.cpp" "core/world/world_system.h" "core/world/world_system.cpp" "resource/texture/sprite.h" "resource/texture/sprite.cpp" "resource/resource_manager.cpp" "resource/resource_manager.h" "core/color/color.h" "fairy_stg/fairy_stg_api.cpp" "core/time_system/time_system.h" "core/time_system/time_system.cpp" "core/game_object/game_object.h" "core/game_object/object_class.h" "core/game_object/game_object.cpp" "core/container/object_pool.hpp" "core/game_object/game_object_manager.h" "core/game_object/game_object_manager.cpp" "math/vec2.h" "math/geometry.h" "math/intersection.h")
+	"platform/platform.cpp" "render/render.h" "render/render.cpp" "resource/texture/texture.h" "resource/texture/texture.cpp" "core/world/world_system.h" "core/world/world_system.cpp" "resource/texture/sprite.h" "resource/texture/sprite.cpp" "resource/resource_manager.cpp" "resource/resource_manager.h" "core/color/color.h" "fairy_stg/fairy_stg_api.cpp" "core/time_system/time_system.h" "core/time_system/time_system.cpp" "core/game_object/game_object.h" "core/game_object/object_class.h" "core/game_object/game_object.cpp" "core/container/object_pool.hpp" "core/game_object/game_object_manager.h" "core/game_object/game_object_manager.cpp" "math/vec2.h" "math/geometry.h" "math/intersection.h" "core/game_object/collision.cpp")
 
 if (CMAKE_VERSION VERSION_GREATER 3.24)
   set_property(TARGET FairySTG PROPERTY CXX_STANDARD 20)

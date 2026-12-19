@@ -5,6 +5,8 @@
 #include "../resource/resource_manager.h"
 #include "../core/world/world_system.h"
 #include "../core/time_system/time_system.h"
+#include "../core/game_object/game_object_manager.h"
+
 namespace fairy {
 	class FairySTG {
 	public:
@@ -18,8 +20,8 @@ namespace fairy {
 		Renderer renderer_{worldSystem_};
 
 		ResourceManager resources_;
-		const Sprite* fullSprite_ = nullptr;
-		const Sprite* rightHalfSprite_ = nullptr;
+
+		GameObjectManager objects_;
 
 		bool running_ = true;
 

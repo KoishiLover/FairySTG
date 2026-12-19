@@ -262,12 +262,6 @@ namespace fairy {
 	}
 
 	void GameObjectManager::render() {
-		for (auto* obj : renderList_) {
-			if (obj->hide || obj->status == ObjectStatus::Delete) {
-				continue;
-			}
-
-			obj->dispatchOnRender();
-		}
+		render([](const GameObject&) {});
 	}
 }

@@ -57,6 +57,12 @@ namespace fairy {
 		}
 	}
 
+	void GameObject::dispatchOnTrigger(GameObject& other) {
+		if (objectClass && objectClass->onTrigger) {
+			objectClass->onTrigger(*this, other);
+		}
+	}
+
 	void GameObject::reset() {
 
 		update_prev = update_next = nullptr;

@@ -2,11 +2,9 @@
 
 namespace fairy {
 	bool FairySTG::init() {
-
 		if (initialized_) {
 			return false;
 		}
-		
 
 		if (!platform_.init()) {
 			return false;
@@ -16,31 +14,8 @@ namespace fairy {
 			return false;
 		}
 
-		if (!resources_.loadTexture(renderer_.device(), "hater", "D:\\TakumaYaya\\Workspace\\visual-studio\\STG_Engine\\assets\\test\\hater.png")
-		    || !resources_.loadSprite("hater", "hater.full")) {
-			return false;
-		}
-
-		fullSprite_ = resources_.findSprite("hater.full");
-		if (!fullSprite_) {
-			return false;
-		}
-		const SDL_FRect& full = fullSprite_->rect();
-		const float halfWidth = full.w * 0.5f;
-		if (!resources_.loadSprite("hater", "hater.rightHalf", halfWidth, 0.0f, halfWidth, full.h)) {
-			return false;
-		}
-		rightHalfSprite_ = resources_.findSprite("hater.rightHalf");
-		if (!rightHalfSprite_) {
-			return false;
-		}
-
-		resources_.setSpriteState("hater.full", BlendMode::Add, Color{ 127,255,0,0 });
-
-		worldSystem_.AddWorld(0, { renderer_.canvasWidth() *0.5f, renderer_.canvasHeight() *0.5f});
-
+		worldSystem_.AddWorld(0, { renderer_.canvasWidth() * 0.5f, renderer_.canvasHeight() * 0.5f });
 		initialized_ = true;
-
 		return true;
 	}
 
@@ -68,30 +43,29 @@ namespace fairy {
 	}
 
 	void FairySTG::RenderFrame() {
-		if (renderer_.beginRender()) {
-			//TODO 未来做性能分析处理
-
-			worldSystem_.SetWorld(0);
-
-			const Color color{ 127.5f, 255, 255, 255 };
-
-			// 左侧，普通透明混合
-			resources_.setSpriteState("hater.full", BlendMode::Alpha, color);
-
-			renderer_.drawSprite(*fullSprite_, -200.0f, 0.0f);
-			renderer_.drawSprite(*fullSprite_, -200.0f, 0.0f);
-
-			// 右侧，加法混合
-			resources_.setSpriteState("hater.full", BlendMode::Add, color);
-
-			renderer_.drawSprite(*fullSprite_, 200.0f, 0.0f);
-			renderer_.drawSprite(*fullSprite_, 200.0f, 0.0f);
-
-			renderer_.endRender();
-			//TODO 未来做性能分析处理
+		if (!renderer_.beginRender()) {
+			return;
 		}
-	}
-	void FairySTG::UpdateFrame() {
 
+		worldSystem_.SetWorld(0);
+		objects_.render([this](const GameObject& obj) {
+			if (!obj.img)
+				return;
+
+			renderer_.drawSprite(*obj.img, static_cast<float>(obj.x), static_cast<float>(obj.y),
+				static_cast<float>(obj.rot), static_cast<float>(obj.hscale), static_cast<float>(obj.vscale));
+		});
+
+		renderer_.endRender();
+	}
+
+	void FairySTG::UpdateFrame() {
+		objects_.update();
+		objects_.updateMotion();
+		objects_.lateUpdate();
+
+		// 游戏层在这里按需调用 collisionCheck，指定参与检测的分组。
+		objects_.boundCheck();
+		objects_.updateLast();
 	}
 }
