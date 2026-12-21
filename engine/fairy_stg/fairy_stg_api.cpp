@@ -37,4 +37,16 @@ namespace fairy {
 	double FairySTG::GetFPS() const noexcept {
 		return timeSystem_.fps();
 	}
+
+	bool FairySTG::GetKeyState(KeyCode key) const noexcept {
+		return inputSystem_.getKeyState(key);
+	}
+
+	bool FairySTG::GetKeyDown(KeyCode key) const noexcept {
+		return inputSystem_.getKeyDown(key);
+	}
+
+	bool FairySTG::GetKeyUp(KeyCode key) const noexcept {
+		return inputSystem_.getKeyUp(key);
+	}
 }

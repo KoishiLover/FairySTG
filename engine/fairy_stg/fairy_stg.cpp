@@ -34,6 +34,8 @@ namespace fairy {
 
 			if (!running_) break;
 
+			inputSystem_.update();
+
 			UpdateFrame();
 
 			RenderFrame();

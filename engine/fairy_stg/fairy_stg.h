@@ -3,6 +3,7 @@
 #include "../platform/platform.h"
 #include "../render/render.h"
 #include "../resource/resource_manager.h"
+#include "../core/input/input_system.h"
 #include "../core/world/world_system.h"
 #include "../core/time_system/time_system.h"
 #include "../core/game_object/game_object_manager.h"
@@ -14,6 +15,7 @@ namespace fairy {
 		bool init();
 	private:
 		Platform platform_;
+		InputSystem inputSystem_;
 
 		WorldSystem worldSystem_;
 
@@ -79,6 +81,15 @@ namespace fairy {
 
 		/// @brief 返回实测主循环帧率，完成首次统计前返回 0。
 		double GetFPS() const noexcept;
+
+		/// @brief 按键在当前帧处于按下状态时返回 true。
+		[[nodiscard]] bool GetKeyState(KeyCode key) const noexcept;
+
+		/// @brief 仅在按键从松开变为按下的这一帧返回 true。
+		[[nodiscard]] bool GetKeyDown(KeyCode key) const noexcept;
+
+		/// @brief 仅在按键从按下变为松开的这一帧返回 true。
+		[[nodiscard]] bool GetKeyUp(KeyCode key) const noexcept;
 
 	public:
 		static FairySTG& instance() {
