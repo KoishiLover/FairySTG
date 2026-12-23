@@ -1,5 +1,5 @@
 @project Fairy STG
-@author TakumaYaya ~ 宅间弥弥
+@author AshiyaYuki
 @desc 基于SDL3 GPU 的STG Game Engine 
 
 开发计划：
