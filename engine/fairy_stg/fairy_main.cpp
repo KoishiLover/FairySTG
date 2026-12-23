@@ -1,16 +1,27 @@
 #include "fairy_stg.h"
+#include "window_config.h"
+#include "../core/log/log_system.h"
+#include <iostream>
 
 int main(int, char**)
 {
-	auto& stg = fairy::FairySTG::instance();
-
-	if (!stg.init()) {
+	// 先构造日志器，保证引擎析构期间仍能记录日志。
+	auto& logger = fairy::defaultLogger();
+	if (!logger.init()) {
+		std::cerr << "Failed to initialize FairySTG logging.\n";
 		return -1;
 	}
 
-	stg.SetWindowSize(1280, 720);
-	stg.SetWindowed(true);
-	stg.SetResizable(true);
+	logger.info("Starting FairySTG");
+	auto& stg = fairy::FairySTG::instance();
+	fairy::applyWindowConfig(stg, logger);
 
-	return stg.run();
+	if (!stg.init()) {
+		logger.fatal("FairySTG initialization failed");
+		return -1;
+	}
+
+	const int result = stg.run();
+	logger.info("FairySTG main loop exited with code {}", result);
+	return result;
 }

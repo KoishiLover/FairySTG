@@ -1,4 +1,6 @@
 #include"sound.h"
+#include "../../core/log/log_system.h"
+#include <SDL3/SDL_error.h>
 #include<cassert>
 #include<memory>
 #include<algorithm>
@@ -11,11 +13,8 @@ namespace fairy {
 
 	bool Sound::loadFromFile(MIX_Mixer* mixer, const std::string& path) {
 		if (!mixer || pendingList_) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO,
-				"无法加载音效 %s :%s",
-				path.c_str(),
-				!mixer ? "混音器无效" : "音效处在待处理状态"
-			);
+			defaultLogger().error("[Sound] 无法加载音效 {}，{}", path,
+				!mixer ? "混音器无效" : "音效处在待处理状态");
 
 			return false;
 		}
@@ -26,7 +25,7 @@ namespace fairy {
 		);
 
 		if (!audio) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "加载音频 %s 时失败:%s",path.c_str(), SDL_GetError());
+			defaultLogger().error("[Sound] 加载音效 {} 失败，{}", path, SDL_GetError());
 			return false;
 		}
 
@@ -36,17 +35,17 @@ namespace fairy {
 		);
 
 		if (!track) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "创建音频 %s 的轨道时失败:%s",path.c_str(), SDL_GetError());
+			defaultLogger().error("[Sound] 为音效 {} 创建音轨失败，{}", path, SDL_GetError());
 			return false;
 		}
 
 		if (!MIX_SetTrackAudio(track.get(), audio.get())) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "绑定音频 %s 到轨道上时失败:%s", path.c_str(), SDL_GetError());
+			defaultLogger().error("[Sound] 将音效 {} 绑定到音轨失败，{}", path, SDL_GetError());
 			return false;
 		}
 
 		if (!MIX_TagTrack(track.get(), TRACK_TAG)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "标记音效轨道 %s 失败: %s", path.c_str(), SDL_GetError());
+			defaultLogger().error("[Sound] 标记音效轨道 {} 失败，{}", path, SDL_GetError());
 			return false;
 		}
 
@@ -109,7 +108,7 @@ namespace fairy {
 			|| !MIX_SetTrackStereo(track_, &gains)
 			|| !MIX_PlayTrack(track_, 0))
 		{
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "播放音效失败: %s", SDL_GetError());
+			defaultLogger().error("[Sound] 播放音效失败，{}", SDL_GetError());
 		}
 	}
 
@@ -124,7 +123,7 @@ namespace fairy {
 
 		// 停止后重采样缓冲区仍可能有残留采样，下次 play 会重新设置音量。
 		if (!MIX_StopTrack(track_, 0) || !MIX_SetTrackGain(track_, 0.0f)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "停止音效失败: %s", SDL_GetError());
+			defaultLogger().error("[Sound] 停止音效失败，{}", SDL_GetError());
 			return false;
 		}
 		return clearPause();
@@ -145,7 +144,7 @@ namespace fairy {
 		}
 
 		if (!MIX_PauseTrack(track_)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "暂停音效失败: %s", SDL_GetError());
+			defaultLogger().error("[Sound] 暂停音效失败，{}", SDL_GetError());
 			return false;
 		}
 		if (MIX_TrackPaused(track_)) {
@@ -155,7 +154,7 @@ namespace fairy {
 			// 保存实际音量，并静音重采样缓冲区中尚未输出的采样。
 			volume_ = MIX_GetTrackGain(track_);
 			if (!MIX_SetTrackGain(track_, 0.0f)) {
-				SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "暂停音效时静音失败: %s", SDL_GetError());
+				defaultLogger().error("[Sound] 暂停音效时静音失败，{}", SDL_GetError());
 				return false;
 			}
 		}
@@ -173,7 +172,7 @@ namespace fairy {
 		if (!clearPause())
 			return false;
 		if (!MIX_SetTrackGain(track_, volume_) || !MIX_ResumeTrack(track_)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "恢复音效失败: %s", SDL_GetError());
+			defaultLogger().error("[Sound] 恢复音效失败，{}", SDL_GetError());
 			MIX_UntagTrack(track_, TRACK_TAG);
 			pauseKind_ = PauseKind::Track;
 			return false;
@@ -183,7 +182,7 @@ namespace fairy {
 
 	bool Sound::clearPause() noexcept {
 		if (pauseKind_ == PauseKind::Track && !MIX_TagTrack(track_, TRACK_TAG)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "恢复音效轨道标签失败: %s", SDL_GetError());
+			defaultLogger().error("[Sound] 恢复音效轨道标签失败，{}", SDL_GetError());
 			return false;
 		}
 		pauseKind_ = PauseKind::None;

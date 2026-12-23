@@ -1,5 +1,5 @@
 #include "time_system.h"
-#include <SDL3/SDL_log.h>
+#include "../log/log_system.h"
 #include <SDL3/SDL_timer.h>
 
 namespace fairy {
@@ -27,7 +27,7 @@ namespace fairy {
 
 	void TimeSystem::setFps(int targetFps) noexcept {
 		if (targetFps < 0) {
-			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "目标帧率不能为负数");
+			defaultLogger().error("[TimeSystem] 目标帧率不能为负数");
 			return;
 		}
 		targetFps_ = targetFps;

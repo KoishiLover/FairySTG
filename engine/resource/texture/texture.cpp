@@ -1,8 +1,9 @@
 #include"texture.h"
+#include "../../core/log/log_system.h"
 #include<memory>
 #include<SDL3/SDL_gpu.h>
 #include<SDL3/SDL_surface.h>
-#include<SDL3/SDL_log.h>
+#include <SDL3/SDL_error.h>
 #include<utility>
 #include<cstring>
 namespace fairy {
@@ -39,7 +40,7 @@ namespace fairy {
 
 	bool Texture::loadFromFile(SDL_GPUDevice* device, const std::string& path) {
 		if (!device) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "GPU 设备无效");
+			defaultLogger().error("[Texture] GPU 设备无效");
 			return false;
 		}
 
@@ -48,7 +49,7 @@ namespace fairy {
 			SDL_DestroySurface
 		);
 		if (!surface) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "从路径:%s 加载图片失败:%s", path.c_str(), SDL_GetError());
+			defaultLogger().error("[Texture] 加载图片 {} 失败，{}", path, SDL_GetError());
 			return false;
 		}
 
@@ -57,7 +58,7 @@ namespace fairy {
 			SDL_DestroySurface
 		);
 		if (!rgbaSurface) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "转化图片格式时失败:%s", SDL_GetError());
+			defaultLogger().error("[Texture] 转换图片格式失败，{}", SDL_GetError());
 			return false;
 		}
 		surface.reset();
@@ -80,13 +81,13 @@ namespace fairy {
 			textureDeleter
 		);
 		if (!texture) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建纹理时失败:%s", SDL_GetError());
+			defaultLogger().error("[Texture] 创建纹理失败，{}", SDL_GetError());
 			return false;
 		}
 
 		const Uint64 textureSize = static_cast<Uint64>(rgbaSurface->pitch) * static_cast<Uint64>(rgbaSurface->h);
 		if (textureSize > SDL_MAX_UINT32) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "纹理数据过大");
+			defaultLogger().error("[Texture] 纹理数据过大");
 			return false;
 		}
 		const SDL_GPUTransferBufferCreateInfo transferInfo{
@@ -101,13 +102,13 @@ namespace fairy {
 			transferDeleter
 		);
 		if (!transferBuffer) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建传输缓冲区时失败:%s", SDL_GetError());
+			defaultLogger().error("[Texture] 创建传输缓冲区失败，{}", SDL_GetError());
 			return false;
 		}
 
 		void* data = SDL_MapGPUTransferBuffer(device, transferBuffer.get(), false);
 		if (!data) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "映射传输缓冲区时失败:%s", SDL_GetError());
+			defaultLogger().error("[Texture] 映射传输缓冲区失败，{}", SDL_GetError());
 			return false;
 		}
 
@@ -121,7 +122,7 @@ namespace fairy {
 
 		auto* cmdBuffer = SDL_AcquireGPUCommandBuffer(device);
 		if (!cmdBuffer) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "获取命令缓冲区失败:%s", SDL_GetError());
+			defaultLogger().error("[Texture] 获取命令缓冲区失败，{}", SDL_GetError());
 			return false;
 		}
 
@@ -146,7 +147,7 @@ namespace fairy {
 
 		SDL_EndGPUCopyPass(copyPass);
 		if (!SDL_SubmitGPUCommandBuffer(cmdBuffer)) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "提交命令时失败:%s", SDL_GetError());
+			defaultLogger().error("[Texture] 提交命令失败，{}", SDL_GetError());
 			return false;
 		}
 

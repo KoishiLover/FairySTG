@@ -1,18 +1,19 @@
 #include"audio_system.h"
-#include<SDL3/SDL_log.h>
+#include "../core/log/log_system.h"
+#include <SDL3/SDL_error.h>
 namespace fairy {
 	bool AudioSystem::init() {
 		if (mixer_)
 			return true;
 
 		if (!MIX_Init()) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "初始化音频系统失败:%s", SDL_GetError());
+			defaultLogger().error("[AudioSystem] 初始化音频系统失败，{}", SDL_GetError());
 			return false;
 		}
 
 		mixer_ = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
 		if (!mixer_) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "创建音频设备失败:%s", SDL_GetError());
+			defaultLogger().error("[AudioSystem] 创建音频设备失败，{}", SDL_GetError());
 			MIX_Quit();
 			return false;
 		}
@@ -66,7 +67,7 @@ namespace fairy {
 			return true;
 
 		if (!MIX_PauseTag(mixer_, Sound::TRACK_TAG)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "暂停音效失败: %s", SDL_GetError());
+			defaultLogger().error("[AudioSystem] 暂停音效失败，{}", SDL_GetError());
 			return false;
 		}
 
@@ -82,7 +83,7 @@ namespace fairy {
 			return true;
 
 		if (!MIX_ResumeTag(mixer_, Sound::TRACK_TAG)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "恢复音效失败: %s", SDL_GetError());
+			defaultLogger().error("[AudioSystem] 恢复音效失败，{}", SDL_GetError());
 			return false;
 		}
 

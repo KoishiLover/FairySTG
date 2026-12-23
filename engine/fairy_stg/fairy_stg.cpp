@@ -6,7 +6,9 @@ namespace fairy {
 			return false;
 		}
 
-		if (!platform_.init()) {
+		const int canvasWidth = static_cast<int>(renderer_.canvasWidth());
+		const int canvasHeight = static_cast<int>(renderer_.canvasHeight());
+		if (!platform_.init(canvasWidth, canvasHeight)) {
 			return false;
 		}
 

@@ -11,7 +11,8 @@ namespace fairy {
 
 		~Platform();
 
-		bool init();
+		/// 未预设窗口尺寸时采用传入的备用尺寸。
+		bool init(int fallbackWidth, int fallbackHeight);
 
 		bool handleEvents();
 

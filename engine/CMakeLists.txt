@@ -1,6 +1,7 @@
 ﻿add_executable (FairySTG   
 	"platform/platform.h"
 	"fairy_stg/fairy_main.cpp"
+	"fairy_stg/window_config.h" "fairy_stg/window_config.cpp"
 	"fairy_stg/fairy_stg.h"
 	"fairy_stg/fairy_stg.cpp"
 	"platform/platform.cpp"
@@ -17,7 +18,11 @@
     "core/game_object/game_object_manager.h" "core/game_object/game_object_manager.cpp"
     "math/vec2.h" "math/geometry.h" "math/intersection.h" "core/game_object/collision.cpp"
     "core/input/key_code.h" "core/input/input_system.h" "core/input/input_system.cpp"
-    "audio/audio_system.cpp" "audio/audio_system.h" "resource/sound/sound.h" "resource/sound/sound.cpp" "resource/sound/music.h" "resource/sound/music.cpp")
+    "audio/audio_system.cpp" "audio/audio_system.h" "resource/sound/sound.h" "resource/sound/sound.cpp" "resource/sound/music.h" "resource/sound/music.cpp" "core/log/log_system.h" "core/log/log_system.cpp")
+
+# Keep the runtime configuration beside the executable for each build configuration.
+file(GENERATE OUTPUT "$<TARGET_FILE_DIR:FairySTG>/window.cfg"
+    INPUT "${PROJECT_SOURCE_DIR}/config/window.cfg")
 
 if (CMAKE_VERSION VERSION_GREATER 3.24)
   set_property(TARGET FairySTG PROPERTY CXX_STANDARD 20)

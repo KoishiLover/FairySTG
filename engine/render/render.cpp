@@ -1,11 +1,12 @@
 #include "../core/world/world_system.h"
 #include"render.h"
+#include "../core/log/log_system.h"
 #include"../resource/texture/texture.h"
 #include"../resource/texture/sprite.h"
 #include "sprite_vs.h"
 #include "sprite_ps.h"
 #include<SDL3/SDL_gpu.h>
-#include<SDL3/SDL_log.h>
+#include <SDL3/SDL_error.h>
 #include<SDL3/SDL_surface.h>
 #include<string>
 #include<format>
@@ -38,7 +39,7 @@ namespace fairy {
 			info.num_uniform_buffers = numUniformBuffers;
 			auto* shader = SDL_CreateGPUShader(device, &info);
 			if (!shader) {
-				SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建着色器: %s  失败:%s", entryPoint, SDL_GetError());
+				defaultLogger().error("[Renderer] 创建着色器 {} 失败，{}", entryPoint, SDL_GetError());
 				return nullptr;
 			}
 			return shader;
@@ -176,7 +177,7 @@ namespace fairy {
 	}
 
 	bool Renderer::init(SDL_Window* window) {
-		SDL_Log("开始创建渲染器");
+		defaultLogger().info("[Renderer] 开始创建渲染器");
 
 		if (!createDevice(window)) {
 			return false;
@@ -203,23 +204,23 @@ namespace fairy {
 
 	bool Renderer::createDevice(SDL_Window* window) {
 		if (!window) {
-			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "渲染器创建失败:窗口指针为空!");
+			defaultLogger().error("[Renderer] 创建渲染器失败，窗口指针为空");
 			return false;
 		}
 		SDL_GPUDevice* device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_DXIL, false, "direct3d12");
 		if (!device) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "渲染器创建失败,创建设备时出错:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 创建 GPU 设备失败，{}", SDL_GetError());
 			return false;
 		}
-		SDL_Log("创建GPU设备成功");
+		defaultLogger().info("[Renderer] 创建 GPU 设备成功");
 		if (!SDL_ClaimWindowForGPUDevice(device, window)) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "渲染器创建失败,将设备关联到窗口时出错:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 将 GPU 设备关联到窗口失败，{}", SDL_GetError());
 			SDL_DestroyGPUDevice(device);
 			return false;
 		}
 		window_ = window;
 		device_ = device;
-		SDL_Log("设备与窗口关联成功");
+		defaultLogger().info("[Renderer] 设备与窗口关联成功");
 		return true;
 	}
 
@@ -233,10 +234,10 @@ namespace fairy {
 		samplerInfo.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
 		sampler_ = SDL_CreateGPUSampler(device_, &samplerInfo);
 		if (!sampler_) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建采样器失败:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 创建采样器失败，{}", SDL_GetError());
 			return false;
 		}
-		SDL_Log("采样器创建成功!");
+		defaultLogger().info("[Renderer] 采样器创建成功");
 		return true;
 	}
 
@@ -274,7 +275,7 @@ namespace fairy {
 			spritePipelines_[i] = SDL_CreateGPUGraphicsPipeline(device_, &pipelineInfo);
 
 			if (!spritePipelines_[i]) {
-				SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建渲染管线时失败,模式 %zu , :%s", i,SDL_GetError());
+				defaultLogger().error("[Renderer] 创建渲染管线失败，混合模式 {}，{}", i, SDL_GetError());
 				success = false;
 				break;
 			}
@@ -296,7 +297,7 @@ namespace fairy {
 		};
 		spriteGeometry_.vertexBuffer = SDL_CreateGPUBuffer(device_, &vertexInfo);
 		if (!spriteGeometry_.vertexBuffer) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建顶点缓冲区失败:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 创建顶点缓冲区失败，{}", SDL_GetError());
 			return false;
 		}
 		
@@ -306,7 +307,7 @@ namespace fairy {
 		};
 		spriteGeometry_.indexBuffer = SDL_CreateGPUBuffer(device_, &indexInfo);
 		if (!spriteGeometry_.indexBuffer) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建索引缓冲区失败:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 创建索引缓冲区失败，{}", SDL_GetError());
 			return false;
 		}
 
@@ -317,13 +318,13 @@ namespace fairy {
 
 		auto* transferBuffer = SDL_CreateGPUTransferBuffer(device_, &transferInfo);
 		if (!transferBuffer) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "创建传输缓冲区失败:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 创建传输缓冲区失败，{}", SDL_GetError());
 			return false;
 		}
 
 		void* data = SDL_MapGPUTransferBuffer(device_, transferBuffer, false);
 		if (!data) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "映射传输缓冲区时失败:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 映射传输缓冲区失败，{}", SDL_GetError());
 			SDL_ReleaseGPUTransferBuffer(device_, transferBuffer);
 			return false;
 		}
@@ -336,7 +337,7 @@ namespace fairy {
 
 		auto* cmdBuffer = SDL_AcquireGPUCommandBuffer(device_);
 		if (!cmdBuffer) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "获取上传命令缓冲区失败:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 获取上传命令缓冲区失败，{}", SDL_GetError());
 			SDL_ReleaseGPUTransferBuffer(device_, transferBuffer);
 			return false;
 		}
@@ -364,7 +365,7 @@ namespace fairy {
 		
 		const bool ok = SDL_SubmitGPUCommandBuffer(cmdBuffer);
 		if (!ok) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "提交上传命令时失败:%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 提交上传命令失败，{}", SDL_GetError());
 		} else {
 			spriteGeometry_.indexCount = static_cast<Uint32>(std::size(spriteIndices));
 		}
@@ -377,7 +378,7 @@ namespace fairy {
 	bool Renderer::beginRender() {
 		commandBuffer_ = SDL_AcquireGPUCommandBuffer(device_);
 		if (!commandBuffer_) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "获取命令缓冲区失败：%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 获取命令缓冲区失败，{}", SDL_GetError());
 			return false;
 		}
 
@@ -390,10 +391,10 @@ namespace fairy {
 		if (!acquired || !tex) {
 			// 窗口最小化时可能暂时没有可用纹理。
 			if (!acquired) {
-				SDL_LogError(SDL_LOG_CATEGORY_GPU, "获取交换链纹理失败：%s", SDL_GetError());
+				defaultLogger().error("[Renderer] 获取交换链纹理失败，{}", SDL_GetError());
 			}
 			if (!SDL_CancelGPUCommandBuffer(commandBuffer_)) {
-				SDL_LogError(SDL_LOG_CATEGORY_GPU, "取消命令缓冲区失败：%s", SDL_GetError());
+				defaultLogger().error("[Renderer] 取消命令缓冲区失败，{}", SDL_GetError());
 			}
 			commandBuffer_ = nullptr;
 			return false;
@@ -406,7 +407,7 @@ namespace fairy {
 		target.store_op = SDL_GPU_STOREOP_STORE;
 		renderPass_ = SDL_BeginGPURenderPass(commandBuffer_, &target, 1, nullptr);
 		if (!renderPass_) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "开始渲染通道失败：%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 开始渲染通道失败，{}", SDL_GetError());
 			// 已获取交换链纹理，即使没有绘制也必须提交命令缓冲区。
 			endRender();
 			return false;
@@ -427,7 +428,7 @@ namespace fairy {
 			renderPass_ = nullptr;
 		}
 		if (!SDL_SubmitGPUCommandBuffer(commandBuffer_)) {
-			SDL_LogError(SDL_LOG_CATEGORY_GPU, "提交命令缓冲区失败：%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 提交命令缓冲区失败，{}", SDL_GetError());
 		}
 		commandBuffer_ = nullptr;
 	}
@@ -524,7 +525,7 @@ namespace fairy {
 	
 	bool Renderer::setResolution(int width , int height) {
 		if (width <= 0 || height <= 0) {
-			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "调用函数 SetResolution 时出错:分辨率宽高必须为大于的整数");
+			defaultLogger().error("[Renderer] SetResolution 要求宽度和高度都为正整数");
 			return false;
 		}
 		canvasWidth_ = static_cast<float>(width);
@@ -543,18 +544,18 @@ namespace fairy {
 		}
 
 		if (commandBuffer_) {
-			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "请在两帧之间切换垂直同步");
+			defaultLogger().error("[Renderer] 请在两帧之间切换垂直同步");
 			return false;
 		}
 
 		const auto mode = vsync ? SDL_GPU_PRESENTMODE_VSYNC : SDL_GPU_PRESENTMODE_IMMEDIATE;
 		if (!SDL_WindowSupportsGPUPresentMode(device_, window_, mode)) {
-			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "当前窗口不支持%s模式", vsync ? "垂直同步" : "立即呈现");
+			defaultLogger().error("[Renderer] 当前窗口不支持{}模式", vsync ? "垂直同步" : "立即呈现");
 			return false;
 		}
 
 		if (!SDL_SetGPUSwapchainParameters(device_, window_, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, mode)) {
-			SDL_LogError(SDL_LOG_CATEGORY_RENDER, "设置垂直同步失败：%s", SDL_GetError());
+			defaultLogger().error("[Renderer] 设置垂直同步失败，{}", SDL_GetError());
 			return false;
 		}
 

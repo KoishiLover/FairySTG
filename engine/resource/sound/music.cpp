@@ -1,4 +1,6 @@
 #include"music.h"
+#include "../../core/log/log_system.h"
+#include <SDL3/SDL_error.h>
 #include<algorithm>
 #include<cmath>
 #include<limits>
@@ -34,14 +36,14 @@ namespace fairy {
 		);
 
 		if (!audio) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "从路径 %s 加载音乐时失败: %s", path.c_str(), SDL_GetError());
+			defaultLogger().error("[Music] 加载音乐 {} 失败，{}", path, SDL_GetError());
 			return false;
 		}
 
 		SDL_AudioSpec spec{};
 
 		if (!MIX_GetAudioFormat(audio.get(), &spec)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "从路径 %s 加载音乐时,获取资源格式失败: %s", path.c_str(), SDL_GetError());
+			defaultLogger().error("[Music] 获取音乐 {} 的音频格式失败，{}", path, SDL_GetError());
 			return false;
 		}
 
@@ -61,7 +63,7 @@ namespace fairy {
 				spec.freq <= 0 ||
 				(!infinite && duration <= 0))
 			{
-				SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "从路径 %s 加载音乐时失败，循环参数或音频长度无效", path.c_str());
+				defaultLogger().error("[Music] 加载音乐 {} 失败，循环参数或音频长度无效", path);
 				return false;
 			}
 
@@ -73,7 +75,7 @@ namespace fairy {
 				start > (std::numeric_limits<int>::max)() ||
 				end >= static_cast<double>((std::numeric_limits<Sint64>::max)()))
 			{
-				SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "从路径加载音频 %s 时失败:音频采样帧范围无效", path.c_str());
+				defaultLogger().error("[Music] 加载音乐 {} 失败，采样帧范围无效", path);
 				return false;
 			}
 
@@ -86,12 +88,12 @@ namespace fairy {
 			&MIX_DestroyTrack
 		);
 		if (!track) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "从路径 %s 加载音乐时失败,创建音频轨道失败: %s", path.c_str(), SDL_GetError());
+			defaultLogger().error("[Music] 为音乐 {} 创建音轨失败，{}", path, SDL_GetError());
 			return false;
 		}
 
 		if (!MIX_SetTrackAudio(track.get(), audio.get())) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "从路径 %s 加载音乐时,将资源绑定到音轨失败: %s", path.c_str(), SDL_GetError());
+			defaultLogger().error("[Music] 将音乐 {} 绑定到音轨失败，{}", path, SDL_GetError());
 			return false;
 		}
 
@@ -109,7 +111,7 @@ namespace fairy {
 			return false;
 
 		if (!std::isfinite(startSeconds) || startSeconds < 0.0) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "音乐起始时间无效: %g 秒", startSeconds);
+			defaultLogger().error("[Music] 音乐起始时间无效 {:g} 秒", startSeconds);
 			return false;
 		}
 
@@ -119,7 +121,7 @@ namespace fairy {
 			MIX_Audio* audio = MIX_GetTrackAudio(track_);
 			SDL_AudioSpec spec{};
 			if (!audio || !MIX_GetAudioFormat(audio, &spec) || spec.freq <= 0) {
-				SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "无法获取音乐采样率");
+				defaultLogger().error("[Music] 无法获取音乐采样率");
 				return false;
 			}
 
@@ -128,7 +130,7 @@ namespace fairy {
 			// 带无限循环标签的 OGG 仍可定位，由解码器映射到文件中的循环区间。
 			const bool pastEnd = endFrame != MIX_DURATION_INFINITE && frame >= static_cast<double>(endFrame);
 			if (pastEnd || frame >= static_cast<double>((std::numeric_limits<Sint64>::max)())) {
-				SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "音乐起始位置超出有效范围: %g 秒", startSeconds);
+				defaultLogger().error("[Music] 音乐起始位置超出有效范围 {:g} 秒", startSeconds);
 				return false;
 			}
 			startFrame = static_cast<Sint64>(frame);
@@ -137,7 +139,7 @@ namespace fairy {
 		const SDL_PropertiesID options = SDL_CreateProperties();
 
 		if (!options) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "播放音乐时失败，创建播放属性失败:%s", SDL_GetError());
+			defaultLogger().error("[Music] 创建音乐播放属性失败，{}", SDL_GetError());
 			return false;
 		}
 
@@ -155,7 +157,7 @@ namespace fairy {
 		}
 
 		if (!success) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "播放音乐资源时失败:%s", SDL_GetError());
+			defaultLogger().error("[Music] 播放音乐失败，{}", SDL_GetError());
 		}
 
 		SDL_DestroyProperties(options);
@@ -167,7 +169,7 @@ namespace fairy {
 			return false;
 
 		if (!MIX_SetTrackGain(track_, std::clamp(volume, 0.0f, 1.0f))) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "设置音乐音量失败: %s", SDL_GetError());
+			defaultLogger().error("[Music] 设置音乐音量失败，{}", SDL_GetError());
 			return false;
 		}
 		return true;
@@ -178,7 +180,7 @@ namespace fairy {
 			return false;
 
 		if (!MIX_StopTrack(track_, 0)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "停止音乐失败: %s", SDL_GetError());
+			defaultLogger().error("[Music] 停止音乐失败，{}", SDL_GetError());
 			return false;
 		}
 
@@ -190,7 +192,7 @@ namespace fairy {
 			return false;
 
 		if (!MIX_PauseTrack(track_)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "暂停音乐失败: %s", SDL_GetError());
+			defaultLogger().error("[Music] 暂停音乐失败，{}", SDL_GetError());
 			return false;
 		}
 
@@ -202,7 +204,7 @@ namespace fairy {
 			return false;
 
 		if (!MIX_ResumeTrack(track_)) {
-			SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "恢复播放音乐失败: %s", SDL_GetError());
+			defaultLogger().error("[Music] 恢复播放音乐失败，{}", SDL_GetError());
 			return false;
 		}
 
