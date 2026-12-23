@@ -52,4 +52,52 @@ namespace fairy {
 		sprite->setState(mode, color);
 
 	}
+
+	bool ResourceManager::loadSound(MIX_Mixer* mixer, const std::string& name, const std::string& path) {
+		// Sound 不可移动，直接在容器节点中构造。
+		auto [it, inserted] = sounds_.try_emplace(name);
+		if (!inserted) {
+			return true;
+		}
+
+		if (!it->second.loadFromFile(mixer, path)) {
+			sounds_.erase(it);
+			return false;
+		}
+		return true;
+	}
+
+	Sound* ResourceManager::findSound(const std::string& name) {
+		const auto sound = sounds_.find(name);
+		return sound == sounds_.end() ? nullptr : &sound->second;
+	}
+
+	const Sound* ResourceManager::findSound(const std::string& name) const {
+		const auto sound = sounds_.find(name);
+		return sound == sounds_.end() ? nullptr : &sound->second;
+	}
+
+	bool ResourceManager::loadMusic(MIX_Mixer* mixer, const std::string& name, const std::string& path,
+	                                double loopStart, double loopEnd, bool predecode) {
+		auto [it, inserted] = musicTracks_.try_emplace(name);
+		if (!inserted) {
+			return true;
+		}
+
+		if (!it->second.loadMusic(mixer, path, loopStart, loopEnd, predecode)) {
+			musicTracks_.erase(it);
+			return false;
+		}
+		return true;
+	}
+
+	Music* ResourceManager::findMusic(const std::string& name) {
+		const auto music = musicTracks_.find(name);
+		return music == musicTracks_.end() ? nullptr : &music->second;
+	}
+
+	const Music* ResourceManager::findMusic(const std::string& name) const {
+		const auto music = musicTracks_.find(name);
+		return music == musicTracks_.end() ? nullptr : &music->second;
+	}
 }

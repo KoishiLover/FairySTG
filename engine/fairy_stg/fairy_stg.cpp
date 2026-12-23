@@ -10,6 +10,10 @@ namespace fairy {
 			return false;
 		}
 
+		if (!audioSystem_.init()) {
+			return false;
+		}
+
 		if (!renderer_.init(platform_.getWindow())) {
 			return false;
 		}
@@ -37,7 +41,7 @@ namespace fairy {
 			inputSystem_.update();
 
 			UpdateFrame();
-
+			audioSystem_.playAllSound();
 			RenderFrame();
 		}
 
@@ -69,5 +73,9 @@ namespace fairy {
 		// 游戏层在这里按需调用 collisionCheck，指定参与检测的分组。
 		objects_.boundCheck();
 		objects_.updateLast();
+	}
+
+	FairySTG::~FairySTG() {
+		audioSystem_.clearPendingSound();
 	}
 }

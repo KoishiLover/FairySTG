@@ -7,6 +7,7 @@
 #include "../core/world/world_system.h"
 #include "../core/time_system/time_system.h"
 #include "../core/game_object/game_object_manager.h"
+#include "../audio/audio_system.h"
 
 namespace fairy {
 	class FairySTG {
@@ -15,7 +16,10 @@ namespace fairy {
 		bool init();
 	private:
 		Platform platform_;
+
 		InputSystem inputSystem_;
+
+		AudioSystem audioSystem_;
 
 		WorldSystem worldSystem_;
 
@@ -91,6 +95,61 @@ namespace fairy {
 		/// @brief 仅在按键从按下变为松开的这一帧返回 true。
 		[[nodiscard]] bool GetKeyUp(KeyCode key) const noexcept;
 
+		/// <summary>
+		/// 从指定路径加载音效
+		/// </summary>
+		/// <param name="se">音效名称</param>
+		/// <param name="path">UTF-8 编码的资源路径</param>
+		void LoadSE(const std::string& se, const std::string& path);
+
+		/// <summary>
+		/// 播放已加载的音效资源
+		/// </summary>
+		/// <param name="se">要播放的音效</param>
+		/// <param name="volume">音量，默认为0.3,范围为[0.0,1.0]</param>
+		/// <param name="pan">声像，范围为[-1.0,1.0]</param>
+		void PlaySE(const std::string& se, float volume = 0.3, float pan = 0.0);
+
+		/// <summary>立即停止指定音效，并取消它尚未执行的播放请求。</summary>
+		/// <param name="se">音效名称</param>
+		void StopSE(const std::string& se);
+
+		/// @brief 暂停指定音效，尚未播放的请求会保留到恢复时。
+		void PauseSE(const std::string& se);
+
+		/// @brief 恢复单独暂停的音效。全部音效暂停期间不生效。
+		void ResumeSE(const std::string& se);
+
+		/// @brief 待播放请求优先返回 Pending，未加载的音效返回 Stopped。
+		[[nodiscard]] SoundState GetSEState(const std::string& se) const;
+
+		/// @brief 加载背景音乐。同名音乐复用首次加载成功的资源。
+		/// @param bgm 音乐名称。
+		/// @param path UTF-8 编码的音频文件路径。
+		/// @param loopStart 循环起点（秒）。
+		/// @param loopEnd 循环终点（秒），不含终点。起止时间均为 0 时沿用解码器的循环设置，无循环标签时循环整曲。
+		/// @param predecode 为 true 时在加载时完整解码，默认在播放时解码。
+		void LoadBGM(const std::string& bgm, const std::string& path,
+		             double loopStart = 0.0, double loopEnd = 0.0, bool predecode = false);
+
+		/// @brief 从指定秒数开始播放或重播，后续循环沿用加载时的区间。
+		void PlayBGM(const std::string& bgm, double startSeconds = 0.0);
+
+		/// @brief 立即停止指定音乐。
+		void StopBGM(const std::string& bgm);
+
+		/// @brief 暂停指定音乐并保留播放进度。
+		void PauseBGM(const std::string& bgm);
+
+		/// @brief 从暂停位置继续播放，已停止的音乐保持停止。
+		void ResumeBGM(const std::string& bgm);
+
+		/// @brief 设置指定音乐的音量，范围为 [0, 1]，0 表示静音。
+		void SetBGMVolume(const std::string& bgm, float volume);
+
+		/// @brief 查询音乐的播放状态，未加载的音乐返回 Stopped。
+		[[nodiscard]] MusicState GetBGMState(const std::string& bgm) const;
+
 	public:
 		static FairySTG& instance() {
 			static FairySTG instance;
@@ -107,7 +166,7 @@ namespace fairy {
 		bool initialized_ = false;
 
 		FairySTG() = default;
-		~FairySTG() = default;
+		~FairySTG();
 	};
 }
 

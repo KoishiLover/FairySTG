@@ -10,8 +10,8 @@ namespace fairy {
 
 	bool Platform::init() {
 		
-		if (!SDL_Init(SDL_INIT_VIDEO)) {
-			SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "初始化 SDL 视频子系统失败：%s", SDL_GetError());
+		if (!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO)) {
+			SDL_LogError(SDL_LOG_CATEGORY_VIDEO, "初始化SDL系统失败：%s", SDL_GetError());
 			return false;
 		}
 		
