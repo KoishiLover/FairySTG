@@ -1,0 +1,22 @@
+# 项目默认值。个人设置写入可执行文件旁的 user.toml，仅填写需要覆盖的字段。
+[window]
+# 同时省略 width 和 height 时，窗口使用逻辑画布尺寸。
+width = 1280
+height = 720
+windowed = true
+resizable = true
+
+[render]
+canvas_width = 960
+canvas_height = 540
+vsync = false
+
+[time]
+target_fps = 60  # 0 表示不限帧
+
+[log]
+min_level = "trace"
+max_history = 10  # 0 表示不限制保留数量
+file_enabled = true
+# 省略时 Debug 输出到控制台，Release 关闭控制台输出。
+# console_enabled = true

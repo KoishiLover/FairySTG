@@ -1,7 +1,6 @@
 ﻿add_executable (FairySTG   
 	"platform/platform.h"
 	"fairy_stg/fairy_main.cpp"
-	"fairy_stg/window_config.h" "fairy_stg/window_config.cpp"
 	"fairy_stg/fairy_stg.h"
 	"fairy_stg/fairy_stg.cpp"
 	"platform/platform.cpp"
@@ -18,11 +17,17 @@
     "core/game_object/game_object_manager.h" "core/game_object/game_object_manager.cpp"
     "math/vec2.h" "math/geometry.h" "math/intersection.h" "core/game_object/collision.cpp"
     "core/input/key_code.h" "core/input/input_system.h" "core/input/input_system.cpp"
-    "audio/audio_system.cpp" "audio/audio_system.h" "resource/sound/sound.h" "resource/sound/sound.cpp" "resource/sound/music.h" "resource/sound/music.cpp" "core/log/log_system.h" "core/log/log_system.cpp")
+    "audio/audio_system.cpp" "audio/audio_system.h" "resource/sound/sound.h" "resource/sound/sound.cpp" "resource/sound/music.h" "resource/sound/music.cpp"
+    "core/log/log_level.h" "core/log/log_system.h" "core/log/log_system.cpp"
+    "core/config/config.h" "core/config/config_system.h" "core/config/config_system.cpp")
 
-# Keep the runtime configuration beside the executable for each build configuration.
-file(GENERATE OUTPUT "$<TARGET_FILE_DIR:FairySTG>/window.cfg"
-    INPUT "${PROJECT_SOURCE_DIR}/config/window.cfg")
+# Refresh project defaults on every build without touching the player's user.toml.
+add_custom_target(FairySTGConfig
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:FairySTG>"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${PROJECT_SOURCE_DIR}/config/engine.toml" "$<TARGET_FILE_DIR:FairySTG>/engine.toml"
+    VERBATIM)
+add_dependencies(FairySTG FairySTGConfig)
 
 if (CMAKE_VERSION VERSION_GREATER 3.24)
   set_property(TARGET FairySTG PROPERTY CXX_STANDARD 20)
@@ -31,6 +36,7 @@ endif()
 target_link_libraries(FairySTG PRIVATE
     SDL3_mixer::SDL3_mixer-static
     SDL3::SDL3-static
+    tomlplusplus::tomlplusplus
 )
 
 # DXC is bundled with the Windows SDK, but may be absent from PATH.

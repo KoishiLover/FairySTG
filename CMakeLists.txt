@@ -16,10 +16,11 @@ set(CMAKE_CXX_EXTENSIONS off)
 set(SDL_SHARED OFF CACHE BOOL "Build SDL3 Shared Library")
 set(SDL_STATIC ON CACHE BOOL "Build SDL3 Static Library")
 
-if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/SDL/CMakeLists.txt" OR
-   NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/SDL_mixer/CMakeLists.txt")
-    message(FATAL_ERROR "Missing SDL submodules. Run git submodule update --init from the FairySTG root.")
-endif()
+foreach(dependency IN ITEMS SDL SDL_mixer tomlplusplus)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/external/${dependency}/CMakeLists.txt")
+        message(FATAL_ERROR "Missing submodule external/${dependency}. Run git submodule update --init from the FairySTG root.")
+    endif()
+endforeach()
 
 add_subdirectory(external/SDL EXCLUDE_FROM_ALL)
 
@@ -42,4 +43,5 @@ function(fairystg_add_sdl_mixer)
 endfunction()
 
 fairystg_add_sdl_mixer()
+add_subdirectory(external/tomlplusplus EXCLUDE_FROM_ALL)
 add_subdirectory(engine)

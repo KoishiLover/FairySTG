@@ -1,5 +1,6 @@
 #pragma once
 
+#include "log_level.h"
 #include<cstddef>
 #include<fstream>
 #include<string>
@@ -8,15 +9,6 @@
 #include<utility>
 
 namespace fairy {
-
-	enum class LogLevel {
-		Trace,
-		Debug,
-		Info,
-		Warn,
-		Error,
-		Fatal
-	};
 
 	class LogSystem {
 	public:
