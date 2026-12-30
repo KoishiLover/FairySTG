@@ -37,9 +37,9 @@ namespace fairy {
 		GameObjectManager();
 		~GameObjectManager();
 
-		/// @brief 在 onInit 中可直接设置自身的 group 和 layer，激活后请使用 setGroup 和 setLayer。
-		/// @note 初始化时句柄有效，状态仍为 Free。允许嵌套创建对象，请勿在回调中启动整批更新或回收。
-		[[nodiscard]] GameObjectID create(const ObjectClass* objectClass = nullptr);
+		/// @brief 使用默认属性创建并激活对象，失败时返回nullptr。
+		/// @note 默认 group 为 0，layer 为 0.0。创建后请用 setGroup 和 setLayer 修改。
+		[[nodiscard]] GameObject* create(const ObjectClass* objectClass = nullptr);
 
 		[[nodiscard]] GameObject* get(GameObjectID id) noexcept;
 

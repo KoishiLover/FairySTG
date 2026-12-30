@@ -89,8 +89,6 @@ namespace fairy {
 
 		void dispatchOnRender();
 
-		void dispatchOnInit();
-
 		void dispatchOnTrigger(GameObject& other);
 	};
 

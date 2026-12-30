@@ -44,12 +44,18 @@ namespace fairy {
 		return sprite == sprites_.end() ? nullptr : &sprite->second;
 	}
 
-	void ResourceManager::setSpriteState(const std::string& name, BlendMode mode, Color color) noexcept {
+	const Sprite* ResourceManager::findSprite(const std::string& name)const {
+		const auto it = sprites_.find(name);
+		return it == sprites_.end() ? nullptr : &it->second;
+	}
+
+	bool ResourceManager::setSpriteState(const std::string& name, BlendMode mode, Color color) noexcept {
 		auto* sprite = findSprite(name);
 		if (!sprite) {
-			return;
+			return false;
 		}
 		sprite->setState(mode, color);
+		return true;
 
 	}
 

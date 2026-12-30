@@ -1,4 +1,5 @@
 #include "fairy_stg.h"
+#include "IGame.h"
 
 namespace fairy {
 	bool FairySTG::init() {
@@ -21,15 +22,18 @@ namespace fairy {
 		}
 
 		worldSystem_.AddWorld(0, { renderer_.canvasWidth() * 0.5f, renderer_.canvasHeight() * 0.5f });
+		worldSystem_.SetWorld(0);
 		initialized_ = true;
 		return true;
 	}
 
-	int FairySTG::run() {
+	int FairySTG::run(IGame& game) {
 
-		if (!initialized_) {
+		if (!initialized_)
 			return -1;
-		}
+
+		if (!game.GameInit(*this))
+			return -1;
 
 		timeSystem_.reset();
 
@@ -41,40 +45,17 @@ namespace fairy {
 			if (!running_) break;
 
 			inputSystem_.update();
-
-			UpdateFrame();
+			game.UpdateFrame(*this);
 			audioSystem_.playAllSound();
-			RenderFrame();
+
+			if (renderer_.beginRender()) {
+				game.RenderFrame(*this);
+				renderer_.endRender();
+			}
 		}
 
+		game.GameExit(*this);
 		return 0;
-	}
-
-	void FairySTG::RenderFrame() {
-		if (!renderer_.beginRender()) {
-			return;
-		}
-
-		worldSystem_.SetWorld(0);
-		objects_.render([this](const GameObject& obj) {
-			if (!obj.img)
-				return;
-
-			renderer_.drawSprite(*obj.img, static_cast<float>(obj.x), static_cast<float>(obj.y),
-				static_cast<float>(obj.rot), static_cast<float>(obj.hscale), static_cast<float>(obj.vscale));
-		});
-
-		renderer_.endRender();
-	}
-
-	void FairySTG::UpdateFrame() {
-		objects_.update();
-		objects_.updateMotion();
-		objects_.lateUpdate();
-
-		// 游戏层在这里按需调用 collisionCheck，指定参与检测的分组。
-		objects_.boundCheck();
-		objects_.updateLast();
 	}
 
 	FairySTG::~FairySTG() {

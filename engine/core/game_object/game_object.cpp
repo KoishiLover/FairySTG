@@ -51,12 +51,6 @@ namespace fairy {
 		}
 	}
 
-	void GameObject::dispatchOnInit() {
-		if (objectClass && objectClass->onInit) {
-			objectClass->onInit(*this);
-		}
-	}
-
 	void GameObject::dispatchOnTrigger(GameObject& other) {
 		if (objectClass && objectClass->onTrigger) {
 			objectClass->onTrigger(*this, other);

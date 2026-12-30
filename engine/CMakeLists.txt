@@ -1,6 +1,8 @@
 ﻿add_executable (FairySTG   
 	"platform/platform.h"
 	"fairy_stg/fairy_main.cpp"
+	"fairy_stg/IGame.h"
+	"../game/demo_game.h"
 	"fairy_stg/fairy_stg.h"
 	"fairy_stg/fairy_stg.cpp"
 	"platform/platform.cpp"
@@ -19,7 +21,9 @@
     "core/input/key_code.h" "core/input/input_system.h" "core/input/input_system.cpp"
     "audio/audio_system.cpp" "audio/audio_system.h" "resource/sound/sound.h" "resource/sound/sound.cpp" "resource/sound/music.h" "resource/sound/music.cpp"
     "core/log/log_level.h" "core/log/log_system.h" "core/log/log_system.cpp"
-    "core/config/config.h" "core/config/config_system.h" "core/config/config_system.cpp")
+    "core/config/config.h" "core/config/config_system.h" "core/config/config_system.cpp"
+    "core/game_object/object_ref.hpp"
+)
 
 # Refresh project defaults on every build without touching the player's user.toml.
 add_custom_target(FairySTGConfig

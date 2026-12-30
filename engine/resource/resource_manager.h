@@ -21,7 +21,9 @@ namespace fairy {
 
 		Sprite* findSprite(const std::string& name);
 
-		void setSpriteState(const std::string& name, BlendMode mode = BlendMode::Alpha, Color color = {}) noexcept;
+		const Sprite* findSprite(const std::string& name) const;
+
+		bool setSpriteState(const std::string& name, BlendMode mode = BlendMode::Alpha, Color color = {}) noexcept;
 
 		// 同名音效复用首次加载成功的轨道，混音器须比音效存活更久。
 		bool loadSound(MIX_Mixer* mixer, const std::string& name, const std::string& path);

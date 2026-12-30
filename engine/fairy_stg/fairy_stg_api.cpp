@@ -1,6 +1,105 @@
-#include"fairy_stg.h"
+#include "fairy_stg.h"
+#include "../core/log/log_system.h"
 
 namespace fairy {
+	ObjectRef FairySTG::NewObject(const ObjectClass* objectClass) {
+		ObjectRef obj(objects_.create(objectClass));
+		
+		if (!obj) {
+			defaultLogger().error("调用函数 FairySTG.NewObject 时失败");
+		}
+
+		return obj;
+	}
+
+	ObjectRef FairySTG::GetObject(GameObjectID id) noexcept {
+		auto* obj = objects_.get(id); 
+
+		return ObjectRef(obj);
+	}
+
+	bool FairySTG::IsValid(const ObjectRef& obj) const noexcept {
+		const auto* ptr = obj.object();
+		return ptr && objects_.get(obj.id()) == ptr;
+	}
+
+	void FairySTG::KillObject(const ObjectRef& obj)  {
+		if (!IsValid(obj) || !objects_.kill(obj.id())) {
+			defaultLogger().error("调用函数 FairySTG.KillObject 时失败，ID = {}", obj.id().value);
+		}
+	}
+
+	void FairySTG::DeleteObject(const ObjectRef& obj) {
+		if (!IsValid(obj) || !objects_.del(obj.id())) {
+			defaultLogger().error("调用函数 FairySTG.DeleteObject 时失败，ID = {}", obj.id().value);
+		}
+	}
+
+	void FairySTG::ReviveObject(const ObjectRef& obj) {
+		if (!IsValid(obj) || !objects_.revive(obj.id())) {
+			defaultLogger().error("调用函数 FairySTG.ReviveObject 时失败，ID = {}", obj.id().value);
+		}
+	}
+
+	void FairySTG::SetObjectGroup(const ObjectRef& obj, int group) {
+		if (!IsValid(obj) || !objects_.setGroup(obj.id(), group)) {
+			defaultLogger().error("调用函数 FairySTG.SetObjectGroup 时失败,object ID:{}, group:{}", obj.id().value, group);
+		}
+	}
+
+	void FairySTG::SetObjectLayer(const ObjectRef& obj, double layer) {
+		if (!IsValid(obj) || !objects_.setLayer(obj.id(), layer)) {
+			defaultLogger().error("调用函数 FairySTG.SetObjectLayer 时失败,object ID:{}, layer:{}", obj.id().value, layer);
+		}
+	}
+
+	void FairySTG::SetBound(double left, double right, double bottom, double top) {
+		if (!objects_.setBound(left,right,bottom,top)) {
+			defaultLogger().error("调用函数 FairySTG.SetBound 时失败; left:{},right:{},bottom:{},top:{}",left,right,bottom,top);
+		}
+	}
+
+	std::size_t FairySTG::GetObjectCount() const noexcept {
+		return objects_.size();
+	}
+
+	void FairySTG::ClearObject()noexcept {
+		objects_.clear();
+	}
+
+	void FairySTG::ObjectUpdate() {
+		objects_.update();
+	}
+
+	void FairySTG::UpdateMotion() {
+		objects_.updateMotion();
+	}
+
+	void FairySTG::LateUpdate() {
+		objects_.lateUpdate();
+	}
+
+	void FairySTG::CollisionCheck(int groupA, int groupB) {
+		objects_.collisionCheck(groupA, groupB);
+	}
+
+	void FairySTG::BoundCheck() {
+		objects_.boundCheck();
+	}
+
+	void FairySTG::UpdateLast() {
+		objects_.updateLast();
+	}
+
+	void FairySTG::ObjectRender() {
+		objects_.render([this](const GameObject& obj) {
+			if (!obj.img)
+				return;
+
+			renderer_.drawSprite(*obj.img, static_cast<float>(obj.x), static_cast<float>(obj.y),
+				static_cast<float>(obj.rot), static_cast<float>(obj.hscale), static_cast<float>(obj.vscale));
+		});
+	}
 
 	void FairySTG::SetTitle(const std::string& title) {
 		bool ok =  platform_.setTitle(title);
@@ -124,5 +223,72 @@ namespace fairy {
 	MusicState FairySTG::GetBGMState(const std::string& bgm) const {
 		const auto* music = resources_.findMusic(bgm);
 		return music ? music->state() : MusicState::Stopped;
+	}
+
+	void FairySTG::LoadTexture(const std::string& name, const std::string& path) {
+		auto* device = renderer_.device();
+
+		if (!resources_.loadTexture(device,name, path)) {
+			defaultLogger().error("调用函数 FairySTG.LoadTexture 时出错，tex:{},path:{}", name, path);
+		}
+	}
+
+	void FairySTG::LoadSprite(const std::string& tex, const std::string& img) {
+		if (!resources_.loadSprite(tex, img)) {
+			defaultLogger().error("调用函数 FairySTG.LoadImage 时出错，tex:{},img:{}", tex, img);
+		}
+	}
+
+	void FairySTG::LoadSprite(const std::string& tex, const std::string& img, float x, float y, float w, float h) {
+		if (!resources_.loadSprite(tex, img,x,y,w,h)) {
+			defaultLogger().error("调用函数 FairySTG.LoadImage 时出错，tex:{},img:{},x:{},y:{},w:{},h:{}", tex, img,x,y,w,h);
+		}
+	}
+
+	[[nodiscard]] const Sprite* FairySTG::GetSprite(const std::string& name)const {
+		return resources_.findSprite(name);
+	}
+
+	void FairySTG::SetSpriteState(const std::string& name, BlendMode mode, Color color) {
+		if (mode < BlendMode::Alpha || mode >= BlendMode::Count) {
+			defaultLogger().error("调用函数 FairySTG.SetSpriteState 失败,混合模式: {} 无效", static_cast<int>(mode));
+			return;
+		}
+
+		if (!resources_.setSpriteState(name, mode, color)) {
+			defaultLogger().error("调用函数 FairySTG.SetSpriteState 失败,未找到图像资源: {} ", name);
+		}
+	}
+
+	void FairySTG::Render(const std::string& name, float x, float y, float rot, float scaleX, float scaleY) {
+		const auto* sprite = GetSprite(name);
+
+		if (!sprite) {
+			defaultLogger().error("调用函数 FairySTG.Render 时失败,图像资源:{}未找到", name);
+			return;
+		}
+
+		renderer_.drawSprite(*sprite, x, y, rot, scaleX, scaleY);
+	}
+
+	void FairySTG::Render(const std::string& name, float x, float y, float rot, float scale) {
+		Render(name, x, y, rot, scale, scale);
+	}
+
+	void FairySTG::AddWorld(int id, float originX , float originY) {
+		if (!worldSystem_.AddWorld(id, { .originalX = originX,.originalY = originY })) {
+			defaultLogger().error("调用函数 FairySTG.AddWorld 时失败,坐标系编号:{}无效",id);
+		}
+	}
+
+	void FairySTG::SetWorld(int id) {
+		if (!worldSystem_.SetWorld(id)) {
+			defaultLogger().error("调用函数 FairySTG.SetWorld 时失败,坐标系编号:{}无效或未注册", id);
+		}
+	}
+
+	/// <returns></returns>
+	[[nodiscard]] World FairySTG::GetCurrentWorld() const noexcept {
+		return worldSystem_.CurrentWorld();
 	}
 }

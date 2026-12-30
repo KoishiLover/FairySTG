@@ -1,4 +1,5 @@
 #include "fairy_stg.h"
+#include "../../game/demo_game.h"
 #include "../core/config/config_system.h"
 #include "../core/log/log_system.h"
 #include <SDL3/SDL_filesystem.h>
@@ -80,7 +81,8 @@ int main(int, char**)
 
 	logger.info("[Config] 逻辑画布 {} x {}，垂直同步 {}，目标帧率 {}",
 		config.render.canvasWidth, config.render.canvasHeight, config.render.vsync, config.time.targetFps);
-	const int result = stg.run();
+	DemoGame game;
+	const int result = stg.run(game);
 	logger.info("FairySTG main loop exited with code {}", result);
 	return result;
 }

@@ -8,7 +8,6 @@ namespace fairy {
 		using Callback = void(*)(GameObject& self);
 		using TriggerCallback = void(*)(GameObject& self, GameObject& other);
 
-		Callback onInit = nullptr;
 		Callback onUpdate = nullptr;     //更新运动前调用
 		Callback onLateUpdate = nullptr; //更新运动后调用
 		Callback onRender = nullptr;

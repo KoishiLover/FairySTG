@@ -4,43 +4,19 @@
 #include<cmath>
 #include<utility>
 namespace fairy {
-	GameObjectID GameObjectManager::create(const ObjectClass* objClass) {
+	GameObject* GameObjectManager::create(const ObjectClass* objClass) {
 		GameObjectID id{};
 		if (!pool_.alloc(id)) {
-			return id;
+			return nullptr;
 		}
 		
-		auto obj = pool_.get(id);
-
+		auto* obj = pool_.get(id);
 		obj->reset();
 		obj->id = id;
 		obj->objectClass = objClass;
 
-		// 先占好更新顺序，确保 onInit 中新建的子对象排在当前对象之后。
-		updateList_.append(*obj);
-
-		auto rollback = [&]() noexcept {
-			updateList_.remove(*obj);
-			[[maybe_unused]] const bool freed = pool_.free(id);
-			assert(freed);
-		};
-
-		// 初始化期间保持 Free，回调可以直接设置 group 和 layer。
-		try {
-			obj->dispatchOnInit();
-		}
-		catch (...) {
-			rollback();
-			throw;
-		}
-
-		if (obj->group < 0 || obj->group >= MAX_OBJECTGROUPS || !std::isfinite(obj->layer)) {
-			rollback();
-			return {};
-		}
-
+		// 先插入可能分配内存的渲染集合，失败时只需归还对象池槽位。
 		bool inserted = false;
-
 		try {
 			inserted = renderList_.insert(obj).second;
 		}
@@ -49,14 +25,16 @@ namespace fairy {
 		}
 
 		if (!inserted) {
-			rollback();
-			return {};
+			[[maybe_unused]] const bool freed = pool_.free(id);
+			assert(freed);
+			return nullptr;
 		}
 
+		updateList_.append(*obj);
 		groupLists_[obj->group].append(*obj);
 		obj->status = ObjectStatus::Active;
 
-		return id;
+		return obj;
 	}
 
 	GameObject* GameObjectManager::get(GameObjectID id) noexcept{
@@ -210,13 +188,8 @@ namespace fairy {
 
 		auto* obj = get(id);
 
-		if (!obj || obj->status == ObjectStatus::Delete) {
+		if (!obj || obj->status == ObjectStatus::Free || obj->status == ObjectStatus::Delete) {
 			return false;
-		}
-
-		if (obj->status == ObjectStatus::Free) {
-			obj->group = group;
-			return true;
 		}
 
 		if (obj->group == group) {
@@ -233,13 +206,8 @@ namespace fairy {
 	bool GameObjectManager::setLayer(GameObjectID id, double layer) noexcept {
 		auto* obj = get(id);
 
-		if (!obj || obj->status == ObjectStatus::Delete || !std::isfinite(layer)) {
+		if (!obj || obj->status == ObjectStatus::Free || obj->status == ObjectStatus::Delete || !std::isfinite(layer)) {
 			return false;
-		}
-
-		if (obj->status == ObjectStatus::Free) {
-			obj->layer = layer;
-			return true;
 		}
 
 		if (layer == obj->layer) {
