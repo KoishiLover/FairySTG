@@ -2,21 +2,13 @@
 #include"texture.h"
 
 namespace fairy {
-	Sprite::Sprite(const Texture& tex) noexcept :texture_(tex) {
-		srcRect_ = {
-			.x = 0.0f,
-			.y = 0.0f,
-			.w = float(tex.width()),
-			.h = float(tex.height())
-		};
+	Sprite::Sprite(const Texture& tex, float x, float y, float w, float h) noexcept :
+		RenderResource(RenderResourceType::Sprite),
+		texture_(tex),
+		srcRect_{ .x = x,.y = y, .w = w, .h = h } {
 	}
 
-	Sprite::Sprite(const Texture& tex, float x, float y, float w, float h) noexcept : texture_(tex){
-		srcRect_ = {
-			.x = x ,
-			.y = y ,
-			.w = w ,
-			.h = h
-		};
+	Sprite::Sprite(const Texture& tex) noexcept :Sprite(
+		tex, 0.0f, 0.0f, static_cast<float>(tex.width()), static_cast<float>(tex.height())) {
 	}
 }

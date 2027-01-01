@@ -23,7 +23,7 @@
     "core/log/log_level.h" "core/log/log_system.h" "core/log/log_system.cpp"
     "core/config/config.h" "core/config/config_system.h" "core/config/config_system.cpp"
     "core/game_object/object_ref.hpp"
-)
+ "resource/render_resource.h" "resource/texture/animation.h" "resource/texture/animation.cpp")
 
 # Refresh project defaults on every build without touching the player's user.toml.
 add_custom_target(FairySTGConfig

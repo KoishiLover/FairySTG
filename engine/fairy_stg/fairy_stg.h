@@ -10,6 +10,8 @@
 #include "../audio/audio_system.h"
 #include"../core/game_object/object_ref.hpp"
 
+#include<cstdint>
+
 namespace fairy {
 	class IGame;
 
@@ -309,6 +311,75 @@ namespace fairy {
 		/// </summary>
 		/// <returns></returns>
 		[[nodiscard]] World GetCurrentWorld() const noexcept;
+
+		/// <summary>
+		/// 从纹理加载一段动画资源
+		/// </summary>
+		/// <param name="tex">纹理名称</param>
+		/// <param name="name">动画名称</param>
+		/// <param name="x">动画第一帧相对纹理左上角的x坐标</param>
+		/// <param name="y">动画第一帧相对纹理左上角的y坐标</param>
+		/// <param name="w">动画帧宽度</param>
+		/// <param name="h">动画帧高度</param>
+		/// <param name="columns">动画列数</param>
+		/// <param name="rows">动画行数</param>
+		/// <param name="interval">动画帧间隔</param>
+		void LoadAnimation(
+			const std::string& tex,
+			const std::string& name,
+			float x,
+			float y,
+			float w,
+			float h,
+			std::uint32_t columns,
+			std::uint32_t rows,
+			std::uint32_t interval
+		);
+
+		/// <summary>
+		/// 获取动画资源
+		/// </summary>
+		/// <param name="name">动画资源名称</param>
+		/// <returns></returns>
+		[[nodiscard]]
+		const Animation* GetAnimation(const std::string& name) const;
+
+		/// <summary>
+		/// 设置动画资源的混合模式
+		/// </summary>
+		/// <param name="name">动画资源</param>
+		/// <param name="mode">混合模式</param>
+		/// <param name="color">颜色</param>
+		void SetAnimationState(const std::string& name, BlendMode mode = BlendMode::Alpha, Color color = {});
+
+		/// <summary>
+		/// 绘制动画
+		/// </summary>
+		/// <param name="name"></param>
+		/// <param name="tick"></param>
+		/// <param name="x"></param>
+		/// <param name="y"></param>
+		/// <param name="rot"></param>
+		/// <param name="scaleX"></param>
+		/// <param name="scaleY"></param>
+		void RenderAnimation(
+			const std::string& name,
+			std::uint64_t tick,
+			float x,
+			float y,
+			float rot,
+			float scaleX,
+			float scaleY
+		);
+
+		void RenderAnimation(
+			const std::string& name,
+			std::uint64_t tick,
+			float x,
+			float y,
+			float rot,
+			float scale
+		);
 
 	public:
 		static FairySTG& instance() {

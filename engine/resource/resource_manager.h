@@ -4,9 +4,11 @@
 #include "texture/sprite.h"
 #include "sound/sound.h"
 #include "sound/music.h"
+#include "texture/animation.h"
 
 #include<string>
 #include<unordered_map>
+#include<cstdint>
 
 namespace fairy {
 
@@ -25,6 +27,25 @@ namespace fairy {
 
 		bool setSpriteState(const std::string& name, BlendMode mode = BlendMode::Alpha, Color color = {}) noexcept;
 
+		bool loadAnimation(
+			const std::string& textureName,
+			const std::string& name,
+			SDL_FRect firstFrame,
+			std::uint32_t columns,
+			std::uint32_t rows,
+			std::uint32_t interval
+		);
+
+		Animation* findAnimation(const std::string& name);
+
+		const Animation* findAnimation(const std::string& name)const;
+
+		bool setAnimationState(
+			const std::string& name,
+			BlendMode mode = BlendMode::Alpha,
+			Color color = {}
+		)noexcept;
+
 		// 同名音效复用首次加载成功的轨道，混音器须比音效存活更久。
 		bool loadSound(MIX_Mixer* mixer, const std::string& name, const std::string& path);
 		Sound* findSound(const std::string& name);
@@ -40,6 +61,8 @@ namespace fairy {
 		std::unordered_map<std::string, Texture> textures_;
 		
 		std::unordered_map<std::string, Sprite> sprites_;
+
+		std::unordered_map<std::string, Animation> animations_;
 
 		std::unordered_map<std::string, Sound> sounds_;
 		std::unordered_map<std::string, Music> musicTracks_;

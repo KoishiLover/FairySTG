@@ -122,3 +122,12 @@
 		 开放AddWorld、SetWorld和GetCurrentWorld，初始化时选用画布中心作为0号原点，-1使用左下角原点，坐标系切换与恢复由游戏层安排
 		 通过MSVC Debug和Release构建与回归测试，覆盖32768个对象满载、槽位复用、单向碰撞与图层顺序
 		 通过D3D12离屏渲染测试，验证精灵旋转、缩放、透明度和同一帧中切换三个坐标系后的绘制位置
+
+2027//01.01
+@version FairySTG v0.1.0
+@desc    新增RenderResource基类和资源类型枚举，GameObject的img可绑定静态精灵或帧动画
+		 新增Animation，按首帧区域和行列数逐行切分纹理，校验裁剪范围和帧间隔，按传入的tick循环选帧
+		 将动画接入ResourceManager，提供LoadAnimation、GetAnimation和SetAnimationState，支持统一设置各帧的混合模式和颜色
+		 默认绘制时按对象各自的ani_timer选帧，处理UpdateLast先于绘制递增计时器的情况，保证首帧显示完整
+		 新增两个RenderAnimation重载，无需创建游戏对象即可指定tick绘制动画，支持旋转、等比缩放和横纵独立缩放
+		 通过MSVC Debug和Release构建，使用D3D12离屏逐帧对比手动绘制与对象默认绘制，验证错开播放、循环回到首帧和着色效果

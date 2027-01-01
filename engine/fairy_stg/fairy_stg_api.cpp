@@ -1,5 +1,7 @@
 #include "fairy_stg.h"
 #include "../core/log/log_system.h"
+#include"../resource/texture/sprite.h"
+#include"../resource/texture/animation.h"
 
 namespace fairy {
 	ObjectRef FairySTG::NewObject(const ObjectClass* objectClass) {
@@ -96,8 +98,35 @@ namespace fairy {
 			if (!obj.img)
 				return;
 
-			renderer_.drawSprite(*obj.img, static_cast<float>(obj.x), static_cast<float>(obj.y),
-				static_cast<float>(obj.rot), static_cast<float>(obj.hscale), static_cast<float>(obj.vscale));
+			const Sprite* sprite = nullptr;
+
+			switch (obj.img->type()) {
+			case RenderResourceType::Sprite: {
+				sprite = static_cast<const Sprite*>(obj.img);
+				break;
+			}
+
+			case RenderResourceType::Animation: {
+				const auto& animation = static_cast<const Animation&>(*obj.img);
+				// UpdateLast 已递增计时器，动画帧从 0 开始。
+				const auto tick = obj.ani_timer == 0 ? 0 : obj.ani_timer - 1;
+				sprite = &animation.frame(tick);
+				break;
+			}
+
+			default:
+				return;
+			}
+
+			renderer_.drawSprite(
+				*sprite,
+				static_cast<float>(obj.x),
+				static_cast<float>(obj.y),
+				static_cast<float>(obj.rot),
+				static_cast<float>(obj.hscale),
+				static_cast<float>(obj.vscale)
+			);
+
 		});
 	}
 
@@ -290,5 +319,74 @@ namespace fairy {
 	/// <returns></returns>
 	[[nodiscard]] World FairySTG::GetCurrentWorld() const noexcept {
 		return worldSystem_.CurrentWorld();
+	}
+
+	void FairySTG::LoadAnimation(
+		const std::string& tex,
+		const std::string& name,
+		float x,
+		float y,
+		float w,
+		float h,
+		std::uint32_t columns,
+		std::uint32_t rows,
+		std::uint32_t interval
+	) {
+		if (!resources_.loadAnimation(tex, name, { .x = x,.y = y,.w = w,.h = h }, columns, rows, interval)) {
+			defaultLogger().error(
+				"调用函数 FairySTG::{}() 时失败，纹理“{}”，动画“{}”，首帧（x：{}，y：{}，w：{}，h：{}），列数：{}，行数：{}，间隔：{}",
+				__func__,tex,name,x,y,w,h,columns,rows,interval
+			);
+		}
+	}
+
+	const Animation* FairySTG::GetAnimation(const std::string& name)const  {
+		return resources_.findAnimation(name);
+	}
+
+	void FairySTG::SetAnimationState(const std::string& name, BlendMode mode, Color color) {
+		if (mode < BlendMode::Alpha || mode >= BlendMode::Count) {
+			defaultLogger().error(
+				"调用函数 FairySTG::{}()时失败，动画“{}”,混合模式“{}”无效",
+				__func__, name, static_cast<int>(mode)
+			);
+			return;
+		}
+
+		if (!resources_.setAnimationState(name,mode,color)) {
+			defaultLogger().error(
+				"调用函数 FairySTG::{}()时失败，动画“{}”未找到",
+				__func__, name
+			);
+		}
+	}
+	void FairySTG::RenderAnimation(
+		const std::string& name,
+		std::uint64_t tick,
+		float x,
+		float y,
+		float rot,
+		float scaleX,
+		float scaleY
+	) {
+		const auto* animation = GetAnimation(name);
+
+		if (!animation) {
+			defaultLogger().error("调用 FairySTG::{}()失败，未找到动画“{}”", __func__, name);
+			return;
+		}
+
+		renderer_.drawSprite(animation->frame(tick), x, y, rot, scaleX, scaleY);
+	}
+
+	void FairySTG::RenderAnimation(
+		const std::string& name,
+		std::uint64_t tick,
+		float x,
+		float y,
+		float rot,
+		float scale
+	) {
+		RenderAnimation(name, tick, x, y, rot, scale, scale);
 	}
 }

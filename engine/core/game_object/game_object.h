@@ -14,7 +14,7 @@ namespace fairy {
 
 	struct ObjectClass;
 
-	class Sprite;
+	class RenderResource;
 
 	struct GameObject {
 
@@ -62,7 +62,7 @@ namespace fairy {
 		//圆形碰撞半径
 		double r = 0.0;
 
-		const Sprite* img = nullptr;
+		const RenderResource* img = nullptr;
 
 		std::uint8_t hide : 1 = 0;
 		std::uint8_t colli : 1 = 0;

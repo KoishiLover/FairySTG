@@ -1,5 +1,5 @@
 #include "resource_manager.h"
-
+#include<stdexcept>
 #include <utility>
 
 namespace fairy {
@@ -105,5 +105,57 @@ namespace fairy {
 	const Music* ResourceManager::findMusic(const std::string& name) const {
 		const auto music = musicTracks_.find(name);
 		return music == musicTracks_.end() ? nullptr : &music->second;
+	}
+
+	bool ResourceManager::loadAnimation(
+		const std::string& textureName,
+		const std::string& name,
+		SDL_FRect firstFrame,
+		std::uint32_t columns,
+		std::uint32_t rows,
+		std::uint32_t interval
+	) {
+		if (animations_.contains(name))
+			return true;
+
+		const auto it = textures_.find(textureName);
+
+		if (it == textures_.end())
+			return false;
+
+		try {
+			animations_.try_emplace(name, it->second, firstFrame, columns, rows, interval);
+		}
+		catch (const std::invalid_argument& ) {
+			return false;
+		}
+		catch (const std::length_error&) {
+			return false;
+		}
+		return true;
+	}
+
+	Animation* ResourceManager::findAnimation(const std::string& name) {
+		const auto it = animations_.find(name);
+		return it == animations_.end() ? nullptr : &it->second;
+	}
+	const Animation* ResourceManager::findAnimation(const std::string& name) const {
+		const auto it = animations_.find(name);
+		return it == animations_.end() ? nullptr : &it->second;
+	}
+
+	bool ResourceManager::setAnimationState(
+		const std::string& name,
+		BlendMode mode ,
+		Color color
+	) noexcept {
+		auto* animation = findAnimation(name);
+
+		if (!animation)
+			return false;
+
+		animation->setState(mode, color);
+
+		return true;
 	}
 }
